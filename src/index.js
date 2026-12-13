@@ -49,6 +49,9 @@ export const BOT_COMMANDS = [
   { command: 'sessions', description: 'Sessions du projet' },
   { command: 'new', description: 'Nouveau projet' },
   { command: 'new_session', description: 'Nouvelle session' },
+  { command: 'branch', description: 'Branche git : voir, changer (/branch nom), créer (/branch new nom)' },
+  { command: 'commit', description: "Commiter les changements via l'agent (/commit message)" },
+  { command: 'push', description: "Pousser la branche via l'agent" },
 ]
 export const BOT_COMMANDS_EN = [
   { command: 'start', description: 'Pick a project and a session' },
@@ -60,6 +63,9 @@ export const BOT_COMMANDS_EN = [
   { command: 'sessions', description: 'Sessions of the project' },
   { command: 'new', description: 'New project' },
   { command: 'new_session', description: 'New session' },
+  { command: 'branch', description: 'Git branch: show, switch (/branch name), create (/branch new name)' },
+  { command: 'commit', description: 'Commit the changes through the agent (/commit message)' },
+  { command: 'push', description: 'Push the branch through the agent' },
 ]
 
 const MESSAGES = {
@@ -73,7 +79,7 @@ const MESSAGES = {
     night_on: "🌙 Mode nuit activé : l'agent agit sans demander d'autorisation.",
     night_off: '☀️ Mode nuit désactivé : l\'agent demande les autorisations.',
     night_active_note: "🌙 Mode nuit actif : l'agent agit sans demander d'autorisation.",
-    status: '📁 Projet : {project}\n💬 Session : {session}\n🤖 Agent : {mode}\n🔤 Modèle : {model}\n🌙 Mode nuit : {night}\n⏳ Agent : {activity}\n🧠 Contexte : {context}',
+    status: '📁 Projet : {project}\n💬 Session : {session}\n🌿 Branche : {branch}\n🤖 Agent : {mode}\n🔤 Modèle : {model}\n🌙 Mode nuit : {night}\n⏳ Agent : {activity}\n🧠 Contexte : {context}',
     status_running: 'en cours',
     status_idle: 'au repos',
     answer_sent: '✅ Réponse envoyée.',
@@ -98,6 +104,14 @@ const MESSAGES = {
     session_created: 'Session "{title}" créée ({id}). Envoyez-moi un message.',
     failed_create_session: 'Échec de création de la session : {err}',
     no_active_session: 'Pas de session active. Utilisez /start pour en choisir une.',
+    branch_current: '🌿 Branche actuelle : {branch}',
+    branch_others: 'Autres branches : {list}',
+    branch_help: 'Changer : /branch <nom> · Créer : /branch new <nom>',
+    branch_detached: 'aucune (HEAD détachée)',
+    branch_no_git: "Ce dossier n'est pas un dépôt git (ou il n'a aucune branche).",
+    branch_switched: '🌿 Session passée sur la branche {branch}.',
+    branch_created: '🌿 Branche {branch} créée depuis {source}, session passée dessus.',
+    branch_new_usage: 'Donnez un nom : /branch new <nom>',
     no_agents: 'Aucun agent disponible.',
     agents_choose: 'Choisis un agent :',
     projects_header: '📂 Projets',
@@ -193,7 +207,7 @@ const MESSAGES = {
     night_on: '🌙 Night mode on: the agent acts without asking for permission.',
     night_off: '☀️ Night mode off: the agent asks for permission.',
     night_active_note: '🌙 Night mode on: the agent acts without asking for permission.',
-    status: '📁 Project: {project}\n💬 Session: {session}\n🤖 Agent: {mode}\n🔤 Model: {model}\n🌙 Night mode: {night}\n⏳ Agent: {activity}\n🧠 Context: {context}',
+    status: '📁 Project: {project}\n💬 Session: {session}\n🌿 Branch: {branch}\n🤖 Agent: {mode}\n🔤 Model: {model}\n🌙 Night mode: {night}\n⏳ Agent: {activity}\n🧠 Context: {context}',
     status_running: 'working',
     status_idle: 'idle',
     answer_sent: '✅ Answer sent.',
@@ -218,6 +232,14 @@ const MESSAGES = {
     session_created: 'Session "{title}" created ({id}). Send me a message.',
     failed_create_session: 'Failed to create session: {err}',
     no_active_session: 'No active session. Use /start to pick one.',
+    branch_current: '🌿 Current branch: {branch}',
+    branch_others: 'Other branches: {list}',
+    branch_help: 'Switch: /branch <name> · Create: /branch new <name>',
+    branch_detached: 'none (detached HEAD)',
+    branch_no_git: 'This folder is not a git repository (or it has no branch).',
+    branch_switched: '🌿 Session switched to branch {branch}.',
+    branch_created: '🌿 Branch {branch} created from {source}, session switched to it.',
+    branch_new_usage: 'Give a name: /branch new <name>',
     no_agents: 'No agents available.',
     agents_choose: 'Pick an agent:',
     projects_header: '📂 Projects',
@@ -517,7 +539,12 @@ function isCommand(t) {
     t === '/agents' ||
     t === '/status' ||
     t === '/model' ||
-    t === '/criteria'
+    t === '/criteria' ||
+    t === '/branch' ||
+    t.startsWith('/branch ') ||
+    t === '/commit' ||
+    t.startsWith('/commit ') ||
+    t === '/push'
   )
 }
 
@@ -784,6 +811,24 @@ export class OpenFoxRestClient {
     return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/danger-level`, {
       method: 'PUT',
       body: { dangerLevel },
+    })
+  }
+
+  /** The branches of the session's folder ({ name, current }) and the project's default branch. */
+  async listBranches(sessionId) {
+    const data = await this._request(`/api/sessions/${encodeURIComponent(sessionId)}/branches`)
+    return { branches: data.branches ?? [], defaultBranch: data.defaultBranch ?? null }
+  }
+
+  async checkoutBranch(sessionId, branch) {
+    return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/checkout`, { method: 'POST', body: { branch } })
+  }
+
+  // Without sourceBranch OpenFox starts from the default branch; /branch new starts from the current one.
+  async createBranch(sessionId, name, sourceBranch) {
+    return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/checkout-new`, {
+      method: 'POST',
+      body: { name, ...(sourceBranch ? { sourceBranch } : {}) },
     })
   }
 
@@ -1779,6 +1824,11 @@ export class Conversation {
       const projects = await this.rest.listProjects()
       project = projects.find((p) => p.id === (session.projectId ?? this.state.projectId))?.name ?? project
     } catch {}
+    // Best effort: a folder that is not a git repository (or an older OpenFox) shows a dash.
+    let branch = '—'
+    try {
+      branch = (await this.rest.listBranches(this.state.sessionId)).branches.find((b) => b.current)?.name ?? '—'
+    } catch {}
     const ctx = detail?.contextState
     const fmt = (n) => Number(n).toLocaleString(this._locale === 'en' ? 'en-US' : 'fr-FR')
     const context =
@@ -1790,6 +1840,7 @@ export class Conversation {
       this.t('status', {
         project,
         session: session.metadata?.title ?? session.title ?? this.state.sessionId,
+        branch,
         mode: session.mode ?? '—',
         model: session.providerModel ? modelLabel(session.providerModel) : this.t('model_default'),
         night: this.t(session.nightMode ? 'night_enabled' : 'night_disabled'),
@@ -2010,6 +2061,9 @@ export class Conversation {
     if (t === '/agents') return this.showAgents()
     if (t === '/status') return this.showStatus()
     if (t === '/criteria') return this.showCriteria()
+    if (t === '/branch' || t.startsWith('/branch ')) return this.branchCommand(t.slice(7).trim())
+    if (t === '/commit' || t.startsWith('/commit ')) return this.gitThroughAgent('commit', t.slice(7).trim())
+    if (t === '/push') return this.gitThroughAgent('push')
     if (t === '/model') {
       if (!this.state.sessionId) {
         return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
@@ -2272,6 +2326,49 @@ export class Conversation {
     } catch (e) {
       await this.telegram.sendMessage(this.chatId, `⚠️ ${e.message}`)
     }
+  }
+
+  /** /branch: show the branches; /branch <name>: switch to it; /branch new <name>: create it from the current one. */
+  async branchCommand(arg) {
+    const sessionId = this.state.sessionId
+    if (!sessionId) {
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+    }
+    try {
+      if (!arg) {
+        const { branches } = await this.rest.listBranches(sessionId)
+        if (branches.length === 0) return this.telegram.sendMessage(this.chatId, this.t('branch_no_git'))
+        const current = branches.find((b) => b.current)?.name
+        const others = branches.filter((b) => !b.current).map((b) => b.name)
+        const lines = [this.t('branch_current', { branch: current ?? this.t('branch_detached') })]
+        if (others.length > 0) lines.push(this.t('branch_others', { list: others.join(', ') }))
+        lines.push(this.t('branch_help'))
+        return this.telegram.sendMessage(this.chatId, lines.join('\n'))
+      }
+      // shortcut: a branch named "new" cannot be switched to from here, only from the web UI; rename the subcommand if it bites.
+      if (arg === 'new' || arg.startsWith('new ')) {
+        const name = arg.slice(3).trim()
+        if (!name) return this.telegram.sendMessage(this.chatId, this.t('branch_new_usage'))
+        const source = (await this.rest.listBranches(sessionId)).branches.find((b) => b.current)?.name
+        await this.rest.createBranch(sessionId, name, source)
+        return this.telegram.sendMessage(this.chatId, this.t('branch_created', { branch: name, source: source ?? '—' }))
+      }
+      await this.rest.checkoutBranch(sessionId, arg)
+      return this.telegram.sendMessage(this.chatId, this.t('branch_switched', { branch: arg }))
+    } catch (e) {
+      return this.telegram.sendMessage(this.chatId, `⚠️ ${e?.message ?? 'error'}`)
+    }
+  }
+
+  /** /commit [message] and /push: a ready-made instruction to the agent, which runs git with the usual permission requests. */
+  gitThroughAgent(kind, message = '') {
+    const instruction =
+      kind === 'push'
+        ? 'Push the current branch to its remote.'
+        : message
+          ? `Commit the current changes with this commit message: ${JSON.stringify(message)}. Do not push.`
+          : 'Commit the current changes with a clear commit message that describes them. Do not push.'
+    return this.forwardText(instruction)
   }
 
   async showAgents() {
@@ -3116,7 +3213,8 @@ export function createRuntime({ telegram, rest, subscribe, logger, auth = {}, hi
     const plainDuringTurn = conv.isTurnRunning() && !KEYBOARD_COMMANDS[trimmed] && !isCommand(trimmed)
     // /status and /agents only read (or offer a list): no need to wait either.
     const command = KEYBOARD_COMMANDS[trimmed] ?? trimmed
-    const immediate = command === '/stop' || command === '/status' || command === '/agents' || command === '/criteria'
+    const immediate =
+      command === '/stop' || command === '/status' || command === '/agents' || command === '/criteria' || command === '/branch'
     if (immediate || conv.hasPendingQuestion() || plainDuringTurn) void handle()
     else void runInOrder(chatId, handle)
   }

@@ -3956,7 +3956,7 @@ test('the "/" menu is set at start, in French and in English, with the commands 
   assert.ok(!calls.some((c) => c.commands.length === 0), 'never cleared')
   const fr = calls.find((c) => c.lang === null)
   const en = calls.find((c) => c.lang === 'en')
-  const names = ['start', 'stop', 'agents', 'status', 'model', 'criteria', 'sessions', 'new', 'new_session']
+  const names = ['start', 'stop', 'agents', 'status', 'model', 'criteria', 'sessions', 'new', 'new_session', 'branch', 'commit', 'push']
   assert.deepEqual(fr.commands.map((c) => c.command), names)
   assert.deepEqual(en.commands.map((c) => c.command), names)
   for (const c of [...fr.commands, ...en.commands]) assert.match(c.command, /^[a-z0-9_]{1,32}$/)
@@ -5625,4 +5625,129 @@ test('the summary of a resumed workflow is titled with the workflow, not with th
   subs.at(-1).onEvent({ type: 'session.running', payload: { isRunning: false } })
   await sleep(10)
   assert.ok(telegram.sent.at(-1).text.startsWith('🏁 Build & Verify terminé'), telegram.sent.at(-1).text)
+})
+
+// ---------------------------------------------------------------------------
+// /branch, /commit, /push (issue #1)
+// ---------------------------------------------------------------------------
+
+function branchConv(rest) {
+  const telegram = fakeTelegram()
+  const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  conv.state.sessionId = 's1'
+  conv.state.stage = 'active'
+  return { conv, telegram }
+}
+
+const BRANCHES = [{ name: 'main' }, { name: 'feature-login', current: true }, { name: 'dev' }]
+
+test('/branch shows the current branch and the others', async () => {
+  const { conv, telegram } = branchConv({ listBranches: async () => ({ branches: BRANCHES, defaultBranch: 'main' }) })
+  await conv.handleText('/branch')
+  const text = telegram.sent.at(-1).text
+  assert.match(text, /Branche actuelle : feature-login/)
+  assert.match(text, /Autres branches : main, dev/)
+  assert.match(text, /\/branch new <nom>/)
+})
+
+test('/branch says so outside a git repository', async () => {
+  const { conv, telegram } = branchConv({ listBranches: async () => ({ branches: [], defaultBranch: null }) })
+  await conv.handleText('/branch')
+  assert.match(telegram.sent.at(-1).text, /pas un dépôt git/)
+})
+
+test('/branch <name> switches the session to that branch', async () => {
+  const calls = []
+  const { conv, telegram } = branchConv({ checkoutBranch: async (...args) => calls.push(args) })
+  await conv.handleText('/branch dev')
+  assert.deepEqual(calls, [['s1', 'dev']])
+  assert.match(telegram.sent.at(-1).text, /passée sur la branche dev/)
+})
+
+test('/branch new <name> creates the branch from the current one', async () => {
+  const calls = []
+  const { conv, telegram } = branchConv({
+    listBranches: async () => ({ branches: BRANCHES, defaultBranch: 'main' }),
+    createBranch: async (...args) => calls.push(args),
+  })
+  await conv.handleText('/branch new fix-upload')
+  assert.deepEqual(calls, [['s1', 'fix-upload', 'feature-login']])
+  assert.match(telegram.sent.at(-1).text, /fix-upload créée depuis feature-login/)
+})
+
+test('/branch new without a name asks for one', async () => {
+  const { conv, telegram } = branchConv({})
+  await conv.handleText('/branch new')
+  assert.match(telegram.sent.at(-1).text, /\/branch new <nom>/)
+})
+
+test('/branch reports what OpenFox refused', async () => {
+  const { conv, telegram } = branchConv({
+    checkoutBranch: async () => {
+      throw new Error('OpenFox 500: unknown branch')
+    },
+  })
+  await conv.handleText('/branch nope')
+  assert.match(telegram.sent.at(-1).text, /⚠️ OpenFox 500: unknown branch/)
+})
+
+test('/branch without an active session says so', async () => {
+  const { conv, telegram } = branchConv({})
+  conv.state.sessionId = null
+  await conv.handleText('/branch')
+  assert.match(telegram.sent.at(-1).text, /Pas de session active/)
+})
+
+test('/commit and /push send a ready-made instruction to the agent', async () => {
+  const { conv } = branchConv({})
+  const forwarded = []
+  conv.forwardText = async (text) => forwarded.push(text)
+  await conv.handleText('/commit')
+  await conv.handleText('/commit Fix the "login" form')
+  await conv.handleText('/push')
+  assert.match(forwarded[0], /^Commit the current changes with a clear commit message .*Do not push\.$/)
+  assert.equal(forwarded[1], 'Commit the current changes with this commit message: "Fix the \\"login\\" form". Do not push.')
+  assert.equal(forwarded[2], 'Push the current branch to its remote.')
+})
+
+test('/status shows the current branch, and a dash when it cannot be read', async () => {
+  const detail = { session: { id: 's1', title: 'S1', projectId: 'p1' } }
+  const base = { getSessionDetail: async () => detail, listProjects: async () => [{ id: 'p1', name: 'Mon projet' }] }
+  const { conv, telegram } = branchConv({ ...base, listBranches: async () => ({ branches: BRANCHES }) })
+  await conv.handleText('/status')
+  assert.match(telegram.sent.at(-1).text, /🌿 Branche : feature-login/)
+
+  const other = branchConv(base)
+  await other.conv.handleText('/status')
+  assert.match(other.telegram.sent.at(-1).text, /🌿 Branche : —/)
+})
+
+test('the bot menus list /branch, /commit and /push with valid names', () => {
+  for (const menu of [BOT_COMMANDS, BOT_COMMANDS_EN]) {
+    for (const name of ['branch', 'commit', 'push']) {
+      const entry = menu.find((c) => c.command === name)
+      assert.ok(entry, `${name} missing`)
+      assert.match(entry.command, /^[a-z0-9_]+$/)
+      assert.ok(entry.description.length <= 256)
+    }
+  }
+})
+
+test('the REST client calls the session branch routes of OpenFox', async () => {
+  const requests = []
+  const fetchImpl = async (url, init) => {
+    requests.push({ url, method: init.method, body: init.body ? JSON.parse(init.body) : undefined })
+    return { status: 200, json: async () => (url.endsWith('/branches') ? { branches: BRANCHES, defaultBranch: 'main' } : { ok: true }) }
+  }
+  const rest = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl })
+  assert.deepEqual(await rest.listBranches('s 1'), { branches: BRANCHES, defaultBranch: 'main' })
+  await rest.checkoutBranch('s 1', 'dev')
+  await rest.createBranch('s 1', 'fix', 'dev')
+  await rest.createBranch('s 1', 'fix2')
+  assert.deepEqual(requests, [
+    { url: 'http://x/api/sessions/s%201/branches', method: 'GET', body: undefined },
+    { url: 'http://x/api/sessions/s%201/checkout', method: 'POST', body: { branch: 'dev' } },
+    { url: 'http://x/api/sessions/s%201/checkout-new', method: 'POST', body: { name: 'fix', sourceBranch: 'dev' } },
+    { url: 'http://x/api/sessions/s%201/checkout-new', method: 'POST', body: { name: 'fix2' } },
+  ])
 })

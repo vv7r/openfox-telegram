@@ -2,6 +2,13 @@
 
 All notable changes to OpenFox Telegram Bridge. Versions follow the `version` field of `package.json`.
 
+## 1.0.7 — 2026-12-13
+
+### Added
+- `/branch`: the session's current git branch and the others; `/branch <name>` switches the session to a branch; `/branch new <name>` creates one from the current branch and switches to it. Straight to OpenFox, without the agent ([#1](https://github.com/vv7r/openfox-telegram/issues/1)).
+- `/commit` (or `/commit <message>`) and `/push`: a ready-made message asking the agent to commit the changes (without pushing) or to push the current branch; permission requests come as usual.
+- `/status` shows the current git branch (a dash outside a git repository).
+
 ## 1.0.6 — 2026-10-16
 
 ### Added

@@ -23,9 +23,17 @@ The keys under the input:
 | ▶️ start | Lists the projects, then their sessions (closes the active session) |
 | ⏹ stop | Stops the agent |
 | 🤖 agents | Switches between builder and planner, toggles night mode |
-| 📊 status | Project, session, agent, model, night mode, activity, context used |
+| 📊 status | Project, session, git branch, agent, model, night mode, activity, context used |
 
-Without an active session, only ▶️ start is shown. Typing `/` lists the commands, in French or English: the four keys, plus `/model` (switch the session's model: providers by name, 10 models per page, type a word to filter), `/criteria` (see below), `/sessions` (sessions of the project), `/new` (new project) and `/new_session` (new session).
+Without an active session, only ▶️ start is shown. Typing `/` lists the commands, in French or English: the four keys, plus `/model` (switch the session's model: providers by name, 10 models per page, type a word to filter), `/criteria` (see below), `/sessions` (sessions of the project), `/new` (new project), `/new_session` (new session), and the git commands below.
+
+Git, from the session's folder:
+
+- `/branch` shows the current branch and the others; `/branch <name>` switches the session to a branch; `/branch new <name>` creates a branch from the current one and switches to it. These go straight to OpenFox, without the agent;
+- `/commit` asks the agent to commit the changes with a clear message (it does not push); `/commit <message>` uses your message;
+- `/push` asks the agent to push the current branch.
+
+`/commit` and `/push` are a ready-made message to the agent: it runs git itself, and any permission request comes as usual.
 
 A plain message goes to the active session. While the agent works:
 
