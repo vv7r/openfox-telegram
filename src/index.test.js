@@ -147,7 +147,7 @@ test('chunkMessage prefers to break on newlines', () => {
 
 test('cleanBotToken strips surrounding quotes and whitespace', () => {
   assert.equal(cleanBotToken('"123:ABC"'), '123:ABC')
-  assert.equal(cleanBotToken(" 123:ABC "), '123:ABC')
+  assert.equal(cleanBotToken(' 123:ABC '), '123:ABC')
   assert.equal(cleanBotToken("'123:ABC'"), '123:ABC')
   assert.equal(cleanBotToken('" 123:ABC "'), '123:ABC')
   assert.equal(cleanBotToken('123:ABC'), '123:ABC')
@@ -416,7 +416,11 @@ test('TelegramClient.setMyCommands posts the command list', async () => {
 
 test('registerBotCommands calls telegram.setMyCommands with BOT_COMMANDS', async () => {
   const calls = []
-  const telegram = { setMyCommands: async (commands, opts) => { calls.push({ commands, opts }) } }
+  const telegram = {
+    setMyCommands: async (commands, opts) => {
+      calls.push({ commands, opts })
+    },
+  }
   await registerBotCommands(telegram, noopLogger)
   assert.equal(calls.length, 2, 'French by default, then English')
   assert.deepEqual(calls[0], { commands: BOT_COMMANDS, opts: {} })
@@ -424,7 +428,11 @@ test('registerBotCommands calls telegram.setMyCommands with BOT_COMMANDS', async
 })
 
 test('registerBotCommands swallows errors (non-fatal)', async () => {
-  const telegram = { setMyCommands: async () => { throw new Error('boom') } }
+  const telegram = {
+    setMyCommands: async () => {
+      throw new Error('boom')
+    },
+  }
   // Must not throw even if the Bot API fails.
   await registerBotCommands(telegram, noopLogger)
 })
@@ -576,7 +584,10 @@ test('startTyping logs success (at debug level) when sendChatAction resolves', a
   const stop = conv.startTyping()
   await new Promise((r) => setTimeout(r, 20))
   stop()
-  assert.ok(infos.some((w) => w.includes('sent')), `expected a "sent" debug log, got: ${JSON.stringify(infos)}`)
+  assert.ok(
+    infos.some((w) => w.includes('sent')),
+    `expected a "sent" debug log, got: ${JSON.stringify(infos)}`,
+  )
 })
 
 test('runTurn stops the typing indicator and does not forward after chat.done', async () => {
@@ -607,7 +618,15 @@ test('runTurn stops after chat.done with reason step_done', async () => {
   const rest = { sendMessage: async () => {} }
   const { subscribe, registered } = fakeSubscribe()
   const timer = fakeTimer()
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe, logger: noopLogger, timer, typingIntervalMs: 100 })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe,
+    logger: noopLogger,
+    timer,
+    typingIntervalMs: 100,
+  })
 
   const p = conv.runTurn('s1', 'x')
   const { onEvent } = registered[0]
@@ -661,7 +680,10 @@ test('runTurn times out gracefully when chat.done never arrives (watchdog)', asy
     sent.some((t) => t.toLowerCase().includes('expiré')),
     `expected a French timeout message, got: ${JSON.stringify(sent)}`,
   )
-  assert.ok(warnings.some((w) => w.includes('timed out')), 'expected a timeout warning')
+  assert.ok(
+    warnings.some((w) => w.includes('timed out')),
+    'expected a timeout warning',
+  )
 })
 
 test('runTurn survives a compaction done and forwards the final answer', async () => {
@@ -682,7 +704,10 @@ test('runTurn survives a compaction done and forwards the final answer', async (
   // The server emits the compaction summary (chat.message isCompactionSummary),
   // then a chat.done for the compaction turn, then the agent continues and
   // emits the real answer.
-  onEvent({ type: 'chat.message', payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ DE COMPACTION', isCompactionSummary: true } } })
+  onEvent({
+    type: 'chat.message',
+    payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ DE COMPACTION', isCompactionSummary: true } },
+  })
   onEvent({ type: 'chat.done', payload: { messageId: 'sum', reason: 'complete' } })
   onEvent({ type: 'chat.delta', payload: { messageId: 'a1', content: 'voici la réponse finale.' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'a1', reason: 'complete' } })
@@ -720,7 +745,10 @@ test('runTurn still ends on a plain chat.done when no compaction preceded it', a
   onEvent({ type: 'chat.done', payload: { messageId: 'a1', reason: 'complete' } })
   await p
 
-  assert.ok(sent.some((t) => t.includes('reponse simple')), `expected the plain answer, got: ${JSON.stringify(sent)}`)
+  assert.ok(
+    sent.some((t) => t.includes('reponse simple')),
+    `expected the plain answer, got: ${JSON.stringify(sent)}`,
+  )
 })
 
 test('the follow-mode watcher does not forward the compaction summary', async () => {
@@ -741,14 +769,23 @@ test('the follow-mode watcher does not forward the compaction summary', async ()
 
   // A turn started from OpenFox: the summary, the compaction done, then the
   // real answer.
-  registered[0].onEvent({ type: 'chat.message', payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ DE COMPACTION', isCompactionSummary: true } } })
+  registered[0].onEvent({
+    type: 'chat.message',
+    payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ DE COMPACTION', isCompactionSummary: true } },
+  })
   registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'sum', reason: 'complete' } })
   registered[0].onEvent({ type: 'chat.delta', payload: { messageId: 'a1', content: 'reponse finale' } })
   registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'a1', reason: 'complete' } })
   await new Promise((r) => setTimeout(r, 30))
 
-  assert.ok(sent.some((t) => t.includes('reponse finale')), `expected the final answer in follow mode, got: ${JSON.stringify(sent)}`)
-  assert.ok(!sent.some((t) => t.includes('RÉSUMÉ DE COMPACTION')), `compaction summary must not be sent in follow mode, got: ${JSON.stringify(sent)}`)
+  assert.ok(
+    sent.some((t) => t.includes('reponse finale')),
+    `expected the final answer in follow mode, got: ${JSON.stringify(sent)}`,
+  )
+  assert.ok(
+    !sent.some((t) => t.includes('RÉSUMÉ DE COMPACTION')),
+    `compaction summary must not be sent in follow mode, got: ${JSON.stringify(sent)}`,
+  )
 })
 
 test('a compaction with a queued message does not hang the turn', async () => {
@@ -772,7 +809,10 @@ test('a compaction with a queued message does not hang the turn', async () => {
 
   // The server emits the compaction summary, then a chat.done for the
   // compaction turn, then the agent continues and emits the real answer.
-  onEvent({ type: 'chat.message', payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ DE COMPACTION', isCompactionSummary: true } } })
+  onEvent({
+    type: 'chat.message',
+    payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ DE COMPACTION', isCompactionSummary: true } },
+  })
   onEvent({ type: 'chat.done', payload: { messageId: 'sum', reason: 'complete' } })
   // The server then injects the queued message (its own chat.done).
   onEvent({ type: 'chat.done', payload: { messageId: 'asap1', reason: 'complete' } })
@@ -826,7 +866,10 @@ test('handleText /stop with no running turn says there is nothing to stop', asyn
     logger: noopLogger,
   })
   await conv.handleText('/stop')
-  assert.ok(sent.some((t) => t.toLowerCase().includes('rien à arrêter')), `got: ${JSON.stringify(sent)}`)
+  assert.ok(
+    sent.some((t) => t.toLowerCase().includes('rien à arrêter')),
+    `got: ${JSON.stringify(sent)}`,
+  )
 })
 
 // ---------------------------------------------------------------------------
@@ -836,36 +879,65 @@ test('handleText /stop with no running turn says there is nothing to stop', asyn
 test('handleText /start lists projects and sets stage to pick_project', async () => {
   const sent = []
   const telegram = { sendMessage: async (c, t, extra) => sent.push({ t, extra }), sendChatAction: async () => {} }
-  const rest = { listProjects: async () => [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }] }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const rest = {
+    listProjects: async () => [
+      { id: 'p1', name: 'A' },
+      { id: 'p2', name: 'B' },
+    ],
+  }
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
 
   await conv.handleText('/start')
   assert.equal(conv.state.stage, 'pick_project')
   const projMsg = sent[sent.length - 1]
   assert.ok(projMsg.extra?.reply_markup?.inline_keyboard, 'expected inline keyboard for projects')
   const buttons = projMsg.extra.reply_markup.inline_keyboard
-  assert.ok(buttons.some((row) => row[0].callback_data === 'proj:p1'), 'expected button for p1')
-  assert.ok(buttons.some((row) => row[0].callback_data === 'proj:p2'), 'expected button for p2')
+  assert.ok(
+    buttons.some((row) => row[0].callback_data === 'proj:p1'),
+    'expected button for p1',
+  )
+  assert.ok(
+    buttons.some((row) => row[0].callback_data === 'proj:p2'),
+    'expected button for p2',
+  )
 })
 
 test('handleText number selects a project then lists sessions', async () => {
   const sent = []
   const telegram = { sendMessage: async (c, t, extra) => sent.push({ t, extra }), sendChatAction: async () => {} }
   const rest = {
-    listProjects: async () => [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }],
+    listProjects: async () => [
+      { id: 'p1', name: 'A' },
+      { id: 'p2', name: 'B' },
+    ],
     listSessions: async (pid) => {
       assert.equal(pid, 'p1')
       return [{ id: 's1', title: 'S1' }]
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   await conv.handleText('/start')
   await conv.handleText('1')
   assert.equal(conv.state.projectId, 'p1')
   assert.equal(conv.state.stage, 'pick_session')
   const last = sent[sent.length - 1]
   assert.ok(last.extra?.reply_markup, 'expected inline keyboard for sessions')
-  assert.ok(last.extra.reply_markup.inline_keyboard.some((row) => row[0].callback_data === 'sess:s1'), 'expected button for s1')
+  assert.ok(
+    last.extra.reply_markup.inline_keyboard.some((row) => row[0].callback_data === 'sess:s1'),
+    'expected button for s1',
+  )
 })
 
 test('handleText number selects a session and activates it', async () => {
@@ -873,9 +945,18 @@ test('handleText number selects a session and activates it', async () => {
   const telegram = { sendMessage: async (c, t) => sent.push(t), sendChatAction: async () => {} }
   const rest = {
     listProjects: async () => [{ id: 'p1', name: 'A' }],
-    listSessions: async () => [{ id: 's1', title: 'S1' }, { id: 's2', title: 'S2' }],
+    listSessions: async () => [
+      { id: 's1', title: 'S1' },
+      { id: 's2', title: 'S2' },
+    ],
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   await conv.handleText('/start')
   await conv.handleText('1')
   await conv.handleText('2')
@@ -904,7 +985,10 @@ test('handleText /sessions (no arg) lists the sessions of the current project', 
   await conv.handleText('/sessions')
   const last = sent[sent.length - 1]
   assert.ok(last.extra?.reply_markup, `expected inline keyboard, got: ${JSON.stringify(last.extra)}`)
-  assert.ok(last.extra.reply_markup.inline_keyboard.some((row) => row[0].callback_data === 'sess:s1'), `expected button for s1`)
+  assert.ok(
+    last.extra.reply_markup.inline_keyboard.some((row) => row[0].callback_data === 'sess:s1'),
+    `expected button for s1`,
+  )
 })
 
 test('handleText /agents lists the available agents', async () => {
@@ -978,7 +1062,13 @@ test('handleText /new creates a project directly', async () => {
     getDefaultWorkdir: async () => '/srv/workspace',
     listSessions: async () => [{ id: 's1', title: 'S1' }],
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   await conv.handleText('/new Demo')
   assert.equal(conv.state.projectId, 'p9')
   assert.equal(conv.state.stage, 'pick_session')
@@ -995,7 +1085,13 @@ test('handleText /new-session creates a session in the current project', async (
       return { id: 's5', title }
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   await conv.handleText('/start')
   await conv.handleText('1')
   await conv.handleText('/new-session Hello')
@@ -1057,7 +1153,9 @@ test('handleText /agents sends an inline keyboard with one button per agent', as
   const conv = new Conversation({
     chatId: 'c1',
     telegram: {
-      sendMessage: async (c, t, extra) => { sent.push({ t, extra }) },
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
       sendChatAction: async () => {},
     },
     rest,
@@ -1164,14 +1262,22 @@ test('Conversation uses English messages when locale is en', async () => {
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
   })
   await conv.handleText('/stop')
   const texts = sent.map((s) => (typeof s === 'string' ? s : s.t))
-  assert.ok(texts.some((t) => t.includes('Nothing to stop')), `expected English message, got: ${JSON.stringify(texts)}`)
+  assert.ok(
+    texts.some((t) => t.includes('Nothing to stop')),
+    `expected English message, got: ${JSON.stringify(texts)}`,
+  )
 })
 
 test('Conversation uses French messages when locale is fr', async () => {
@@ -1182,32 +1288,50 @@ test('Conversation uses French messages when locale is fr', async () => {
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
   })
   await conv.handleText('/stop')
   const texts = sent.map((s) => (typeof s === 'string' ? s : s.t))
-  assert.ok(texts.some((t) => t.includes('Rien à arrêter')), `expected French message, got: ${JSON.stringify(texts)}`)
+  assert.ok(
+    texts.some((t) => t.includes('Rien à arrêter')),
+    `expected French message, got: ${JSON.stringify(texts)}`,
+  )
 })
 
 test('Conversation falls back to fr when getLocale fails', async () => {
   const sent = []
   const rest = {
-    getLocale: async () => { throw new Error('network error') },
+    getLocale: async () => {
+      throw new Error('network error')
+    },
     listProjects: async () => [],
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
   })
   await conv.handleText('/stop')
   const texts = sent.map((s) => (typeof s === 'string' ? s : s.t))
-  assert.ok(texts.some((t) => t.includes('Rien à arrêter')), `expected French fallback, got: ${JSON.stringify(texts)}`)
+  assert.ok(
+    texts.some((t) => t.includes('Rien à arrêter')),
+    `expected French fallback, got: ${JSON.stringify(texts)}`,
+  )
 })
 
 // ---------------------------------------------------------------------------
@@ -1217,15 +1341,35 @@ test('Conversation falls back to fr when getLocale fails', async () => {
 test('runtime: callback_query from authorized user is answered and routed to conversation', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listSessions() { return [] },
-    async createSession() { throw new Error('no') },
-    async sendToSession() { throw new Error('no') },
-    async listSubscriptions() { return [] },
-    async listAgents() { return [] },
-    async setSessionMode() { throw new Error('no') },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listSessions() {
+      return []
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendToSession() {
+      throw new Error('no')
+    },
+    async listSubscriptions() {
+      return []
+    },
+    async listAgents() {
+      return []
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
   }
-  const r = createRuntime({ telegram, rest, subscribe: () => ({ close() {} }), logger: noopLogger, auth: { userId: 42 } })
+  const r = createRuntime({
+    telegram,
+    rest,
+    subscribe: () => ({ close() {} }),
+    logger: noopLogger,
+    auth: { userId: 42 },
+  })
   r.start()
   // Seed a conversation via a message first
   await telegram._push({
@@ -1264,7 +1408,12 @@ test('handleText /start lists the projects without a trailing "Menu" message', a
   const rest = { listProjects: async () => [{ id: 'p1', name: 'A' }] }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1281,10 +1430,20 @@ test('BOT_COMMANDS does not include help', () => {
 
 test('handleText /start sends inline keyboard with one button per project + new', async () => {
   const sent = []
-  const rest = { listProjects: async () => [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }] }
+  const rest = {
+    listProjects: async () => [
+      { id: 'p1', name: 'A' },
+      { id: 'p2', name: 'B' },
+    ],
+  }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1304,7 +1463,12 @@ test('handleText /start with no projects sends keyboard with new', async () => {
   const rest = { listProjects: async () => [] }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1320,11 +1484,19 @@ test('handleText /sessions sends inline keyboard with one button per session + n
   const sent = []
   const rest = {
     listProjects: async () => [{ id: 'p1', name: 'A' }],
-    listSessions: async () => [{ id: 's1', title: 'S1' }, { id: 's2', title: 'S2' }],
+    listSessions: async () => [
+      { id: 's1', title: 'S1' },
+      { id: 's2', title: 'S2' },
+    ],
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1349,7 +1521,12 @@ test('handleText /sessions with no sessions sends keyboard with new + back', asy
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1366,7 +1543,10 @@ test('handleText /sessions with no sessions sends keyboard with new + back', asy
 test('handleCallback proj:<id> selects project and shows sessions with buttons', async () => {
   const sent = []
   const rest = {
-    listProjects: async () => [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }],
+    listProjects: async () => [
+      { id: 'p1', name: 'A' },
+      { id: 'p2', name: 'B' },
+    ],
     listSessions: async (pid) => {
       assert.equal(pid, 'p1')
       return [{ id: 's1', title: 'S1' }]
@@ -1374,7 +1554,12 @@ test('handleCallback proj:<id> selects project and shows sessions with buttons',
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1391,11 +1576,19 @@ test('handleCallback sess:<id> selects session and activates it', async () => {
   const sent = []
   const rest = {
     listProjects: async () => [{ id: 'p1', name: 'A' }],
-    listSessions: async () => [{ id: 's1', title: 'S1' }, { id: 's2', title: 'S2' }],
+    listSessions: async () => [
+      { id: 's1', title: 'S1' },
+      { id: 's2', title: 'S2' },
+    ],
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1412,11 +1605,19 @@ test('handleCallback sess:<id> shows the session title in the confirmation messa
   const sent = []
   const rest = {
     listProjects: async () => [{ id: 'p1', name: 'A' }],
-    listSessions: async () => [{ id: 's1', title: 'Ma session' }, { id: 's2', title: 'Autre session' }],
+    listSessions: async () => [
+      { id: 's1', title: 'Ma session' },
+      { id: 's2', title: 'Autre session' },
+    ],
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1434,7 +1635,12 @@ test('handleCallback new_proj prompts for project name', async () => {
   const sent = []
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest: { listProjects: async () => [] },
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1452,7 +1658,12 @@ test('handleCallback new_sess prompts for session title when project is set', as
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1468,14 +1679,22 @@ test('handleCallback new_sess without project says to pick one first', async () 
   const sent = []
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest: { listProjects: async () => [] },
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
   })
   await conv.handleCallback('new_sess')
   const texts = sent.map((s) => s.t ?? '')
-  assert.ok(texts.some((t) => t.toLowerCase().includes('projet')), `expected a "pick a project" message, got: ${JSON.stringify(texts)}`)
+  assert.ok(
+    texts.some((t) => t.toLowerCase().includes('projet')),
+    `expected a "pick a project" message, got: ${JSON.stringify(texts)}`,
+  )
 })
 
 test('handleCallback reset shows projects with buttons', async () => {
@@ -1483,7 +1702,12 @@ test('handleCallback reset shows projects with buttons', async () => {
   const rest = { listProjects: async () => [{ id: 'p1', name: 'A' }] }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1494,12 +1718,16 @@ test('handleCallback reset shows projects with buttons', async () => {
   assert.ok(last.extra?.reply_markup, `expected reply_markup after reset`)
 })
 
-
 test('handleText /agent is no longer a recognized command', async () => {
   const sent = []
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest: { listAgents: async () => [] },
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1507,7 +1735,10 @@ test('handleText /agent is no longer a recognized command', async () => {
   // /agent should be treated as plain text, not show usage
   await conv.handleText('/agent')
   const texts = sent.map((s) => (typeof s === 'string' ? s : s.t))
-  assert.ok(!texts.some((t) => t.toLowerCase().includes('usage: /agent')), `/agent should not show usage, got: ${JSON.stringify(texts)}`)
+  assert.ok(
+    !texts.some((t) => t.toLowerCase().includes('usage: /agent')),
+    `/agent should not show usage, got: ${JSON.stringify(texts)}`,
+  )
 })
 
 test('handleText in new_project_name stage accepts a name as continuation', async () => {
@@ -1523,7 +1754,12 @@ test('handleText in new_project_name stage accepts a name as continuation', asyn
   }
   const conv = new Conversation({
     chatId: 'c1',
-    telegram: { sendMessage: async (c, t, extra) => { sent.push({ t, extra }) }, sendChatAction: async () => {} },
+    telegram: {
+      sendMessage: async (c, t, extra) => {
+        sent.push({ t, extra })
+      },
+      sendChatAction: async () => {},
+    },
     rest,
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
@@ -1539,15 +1775,35 @@ test('handleText in new_project_name stage accepts a name as continuation', asyn
 test('runtime: callback_query from unauthorized user is ignored', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listSessions() { return [] },
-    async createSession() { throw new Error('no') },
-    async sendToSession() { throw new Error('no') },
-    async listSubscriptions() { return [] },
-    async listAgents() { return [] },
-    async setSessionMode() { throw new Error('no') },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listSessions() {
+      return []
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendToSession() {
+      throw new Error('no')
+    },
+    async listSubscriptions() {
+      return []
+    },
+    async listAgents() {
+      return []
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
   }
-  const r = createRuntime({ telegram, rest, subscribe: () => ({ close() {} }), logger: noopLogger, auth: { userId: 42 } })
+  const r = createRuntime({
+    telegram,
+    rest,
+    subscribe: () => ({ close() {} }),
+    logger: noopLogger,
+    auth: { userId: 42 },
+  })
   r.start()
   await telegram._push({
     update_id: 1,
@@ -1561,7 +1817,10 @@ test('runtime: callback_query from unauthorized user is ignored', async () => {
   // Wait longer than the 50ms poll cycle so the (ignored) callback is processed.
   await sleep(100)
   r.stop()
-  assert.ok(!telegram.answered.includes('cb2'), `expected cb2 to NOT be answered, got: ${JSON.stringify(telegram.answered)}`)
+  assert.ok(
+    !telegram.answered.includes('cb2'),
+    `expected cb2 to NOT be answered, got: ${JSON.stringify(telegram.answered)}`,
+  )
 })
 
 test('Conversation: historyCount setting controls number of history messages', async () => {
@@ -1574,19 +1833,46 @@ test('Conversation: historyCount setting controls number of history messages', a
     { role: 'assistant', content: 'msg6' },
   ]
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listProjects() { return [{ id: 'p1', name: 'Proj' }] },
-    async listSessions() { return [{ id: 's1', title: 'Sess' }] },
-    async createSession() { throw new Error('no') },
-    async sendMessage() { throw new Error('no') },
-    async listAgents() { return [] },
-    async getLocale() { return 'fr' },
-    async getDefaultWorkdir() { return '/tmp' },
-    async setSessionMode() { throw new Error('no') },
-    async getSessionDetail() { return { messages } },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Proj' }]
+    },
+    async listSessions() {
+      return [{ id: 's1', title: 'Sess' }]
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendMessage() {
+      throw new Error('no')
+    },
+    async listAgents() {
+      return []
+    },
+    async getLocale() {
+      return 'fr'
+    },
+    async getDefaultWorkdir() {
+      return '/tmp'
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
+    async getSessionDetail() {
+      return { messages }
+    },
   }
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: () => ({ close() {} }), historyCount: 4 })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest,
+    logger: noopLogger,
+    subscribe: () => ({ close() {} }),
+    historyCount: 4,
+  })
   conv.state.projectId = 'p1'
   conv.state.stage = 'pick_session'
   conv._cachedSessions = [{ id: 's1', title: 'Sess' }]
@@ -1612,16 +1898,36 @@ test('Conversation: default historyCount is 6', async () => {
     { role: 'user', content: 'm7' },
   ]
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listProjects() { return [{ id: 'p1', name: 'Proj' }] },
-    async listSessions() { return [{ id: 's1', title: 'Sess' }] },
-    async createSession() { throw new Error('no') },
-    async sendMessage() { throw new Error('no') },
-    async listAgents() { return [] },
-    async getLocale() { return 'fr' },
-    async getDefaultWorkdir() { return '/tmp' },
-    async setSessionMode() { throw new Error('no') },
-    async getSessionDetail() { return { messages } },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Proj' }]
+    },
+    async listSessions() {
+      return [{ id: 's1', title: 'Sess' }]
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendMessage() {
+      throw new Error('no')
+    },
+    async listAgents() {
+      return []
+    },
+    async getLocale() {
+      return 'fr'
+    },
+    async getDefaultWorkdir() {
+      return '/tmp'
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
+    async getSessionDetail() {
+      return { messages }
+    },
   }
   const telegram = fakeTelegram()
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: () => ({ close() {} }) })
@@ -1648,16 +1954,36 @@ test('Conversation: selecting a session shows last 6 messages with roles', async
     { role: 'assistant', content: 'What do you call a frog that sings? A hip-hop frog!' },
   ]
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listProjects() { return [{ id: 'p1', name: 'Proj' }] },
-    async listSessions() { return [{ id: 's1', title: 'Sess' }] },
-    async createSession() { throw new Error('no') },
-    async sendMessage() { throw new Error('no') },
-    async listAgents() { return [] },
-    async getLocale() { return 'fr' },
-    async getDefaultWorkdir() { return '/tmp' },
-    async setSessionMode() { throw new Error('no') },
-    async getSessionDetail() { return { messages } },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Proj' }]
+    },
+    async listSessions() {
+      return [{ id: 's1', title: 'Sess' }]
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendMessage() {
+      throw new Error('no')
+    },
+    async listAgents() {
+      return []
+    },
+    async getLocale() {
+      return 'fr'
+    },
+    async getDefaultWorkdir() {
+      return '/tmp'
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
+    async getSessionDetail() {
+      return { messages }
+    },
   }
   const telegram = fakeTelegram()
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: () => ({ close() {} }) })
@@ -1687,7 +2013,10 @@ test('runTurn strips <system-reminder> tags from agent response', async () => {
   const p = conv.runTurn('s1', 'hello')
   const { onEvent } = registered[0]
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Bonjour' } })
-  onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: ' <system-reminder>you are in Builder mode</system-reminder>' } })
+  onEvent({
+    type: 'chat.delta',
+    payload: { messageId: 'm1', content: ' <system-reminder>you are in Builder mode</system-reminder>' },
+  })
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: ' au revoir' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
@@ -1707,7 +2036,13 @@ test('runTurn strips multiple <system-reminder> blocks', async () => {
 
   const p = conv.runTurn('s1', 'x')
   const { onEvent } = registered[0]
-  onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Partie 1 <system-reminder>aaa</system-reminder> partie 2 <system-reminder>bbb</system-reminder> fin' } })
+  onEvent({
+    type: 'chat.delta',
+    payload: {
+      messageId: 'm1',
+      content: 'Partie 1 <system-reminder>aaa</system-reminder> partie 2 <system-reminder>bbb</system-reminder> fin',
+    },
+  })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
 
@@ -1725,16 +2060,36 @@ test('showSessionActive strips <system-reminder> from history messages', async (
     { role: 'assistant', content: 'Hi <system-reminder>secret</system-reminder>!' },
   ]
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listProjects() { return [{ id: 'p1', name: 'Proj' }] },
-    async listSessions() { return [{ id: 's1', title: 'Sess' }] },
-    async createSession() { throw new Error('no') },
-    async sendMessage() { throw new Error('no') },
-    async listAgents() { return [] },
-    async getLocale() { return 'fr' },
-    async getDefaultWorkdir() { return '/tmp' },
-    async setSessionMode() { throw new Error('no') },
-    async getSessionDetail() { return { messages } },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Proj' }]
+    },
+    async listSessions() {
+      return [{ id: 's1', title: 'Sess' }]
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendMessage() {
+      throw new Error('no')
+    },
+    async listAgents() {
+      return []
+    },
+    async getLocale() {
+      return 'fr'
+    },
+    async getDefaultWorkdir() {
+      return '/tmp'
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
+    async getSessionDetail() {
+      return { messages }
+    },
   }
   const telegram = fakeTelegram()
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: () => ({ close() {} }) })
@@ -1751,16 +2106,36 @@ test('showSessionActive strips <system-reminder> from history messages', async (
 
 test('Conversation: selecting a session with only user messages shows them with prefix', async () => {
   const rest = {
-    async getHealth() { return { status: 'ok' } },
-    async listProjects() { return [{ id: 'p1', name: 'Proj' }] },
-    async listSessions() { return [{ id: 's1', title: 'Sess' }] },
-    async createSession() { throw new Error('no') },
-    async sendMessage() { throw new Error('no') },
-    async listAgents() { return [] },
-    async getLocale() { return 'fr' },
-    async getDefaultWorkdir() { return '/tmp' },
-    async setSessionMode() { throw new Error('no') },
-    async getSessionDetail() { return { messages: [{ role: 'user', content: 'hello' }] } },
+    async getHealth() {
+      return { status: 'ok' }
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Proj' }]
+    },
+    async listSessions() {
+      return [{ id: 's1', title: 'Sess' }]
+    },
+    async createSession() {
+      throw new Error('no')
+    },
+    async sendMessage() {
+      throw new Error('no')
+    },
+    async listAgents() {
+      return []
+    },
+    async getLocale() {
+      return 'fr'
+    },
+    async getDefaultWorkdir() {
+      return '/tmp'
+    },
+    async setSessionMode() {
+      throw new Error('no')
+    },
+    async getSessionDetail() {
+      return { messages: [{ role: 'user', content: 'hello' }] }
+    },
   }
   const telegram = fakeTelegram()
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: () => ({ close() {} }) })
@@ -1781,7 +2156,9 @@ test('Conversation: selecting a session with only user messages shows them with 
 test('runTurn forwards tool calls with ✓ on success', async () => {
   const sent = []
   const telegram = {
-    sendMessage: async (chatId, text) => { sent.push(text) },
+    sendMessage: async (chatId, text) => {
+      sent.push(text)
+    },
     sendChatAction: async () => {},
   }
   const rest = { sendMessage: async () => {} }
@@ -1791,8 +2168,19 @@ test('runTurn forwards tool calls with ✓ on success', async () => {
   const p = conv.runTurn('s1', 'hello')
   const { onEvent } = registered[0]
 
-  onEvent({ type: 'chat.tool_call', payload: { messageId: 'm1', callId: 'tc1', tool: 'run_command', args: { command: 'ls -la' } } })
-  onEvent({ type: 'chat.tool_result', payload: { messageId: 'm1', callId: 'tc1', tool: 'run_command', result: { success: true, output: 'total 0', durationMs: 120, truncated: false } } })
+  onEvent({
+    type: 'chat.tool_call',
+    payload: { messageId: 'm1', callId: 'tc1', tool: 'run_command', args: { command: 'ls -la' } },
+  })
+  onEvent({
+    type: 'chat.tool_result',
+    payload: {
+      messageId: 'm1',
+      callId: 'tc1',
+      tool: 'run_command',
+      result: { success: true, output: 'total 0', durationMs: 120, truncated: false },
+    },
+  })
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Done' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
@@ -1806,7 +2194,9 @@ test('runTurn forwards tool calls with ✓ on success', async () => {
 test('runTurn forwards tool calls with ✗ on failure', async () => {
   const sent = []
   const telegram = {
-    sendMessage: async (chatId, text) => { sent.push(text) },
+    sendMessage: async (chatId, text) => {
+      sent.push(text)
+    },
     sendChatAction: async () => {},
   }
   const rest = { sendMessage: async () => {} }
@@ -1816,8 +2206,19 @@ test('runTurn forwards tool calls with ✗ on failure', async () => {
   const p = conv.runTurn('s1', 'hello')
   const { onEvent } = registered[0]
 
-  onEvent({ type: 'chat.tool_call', payload: { messageId: 'm1', callId: 'tc1', tool: 'run_command', args: { command: 'npm test' } } })
-  onEvent({ type: 'chat.tool_result', payload: { messageId: 'm1', callId: 'tc1', tool: 'run_command', result: { success: false, error: 'exit code 1', durationMs: 5000, truncated: false } } })
+  onEvent({
+    type: 'chat.tool_call',
+    payload: { messageId: 'm1', callId: 'tc1', tool: 'run_command', args: { command: 'npm test' } },
+  })
+  onEvent({
+    type: 'chat.tool_result',
+    payload: {
+      messageId: 'm1',
+      callId: 'tc1',
+      tool: 'run_command',
+      result: { success: false, error: 'exit code 1', durationMs: 5000, truncated: false },
+    },
+  })
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Failed' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
@@ -1831,7 +2232,9 @@ test('runTurn forwards tool calls with ✗ on failure', async () => {
 test('runTurn formats read_file tool calls with path', async () => {
   const sent = []
   const telegram = {
-    sendMessage: async (chatId, text) => { sent.push(text) },
+    sendMessage: async (chatId, text) => {
+      sent.push(text)
+    },
     sendChatAction: async () => {},
   }
   const rest = { sendMessage: async () => {} }
@@ -1841,8 +2244,19 @@ test('runTurn formats read_file tool calls with path', async () => {
   const p = conv.runTurn('s1', 'hello')
   const { onEvent } = registered[0]
 
-  onEvent({ type: 'chat.tool_call', payload: { messageId: 'm1', callId: 'tc1', tool: 'read_file', args: { path: 'src/index.js' } } })
-  onEvent({ type: 'chat.tool_result', payload: { messageId: 'm1', callId: 'tc1', tool: 'read_file', result: { success: true, durationMs: 50, truncated: false } } })
+  onEvent({
+    type: 'chat.tool_call',
+    payload: { messageId: 'm1', callId: 'tc1', tool: 'read_file', args: { path: 'src/index.js' } },
+  })
+  onEvent({
+    type: 'chat.tool_result',
+    payload: {
+      messageId: 'm1',
+      callId: 'tc1',
+      tool: 'read_file',
+      result: { success: true, durationMs: 50, truncated: false },
+    },
+  })
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'ok' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
@@ -1856,7 +2270,9 @@ test('runTurn formats read_file tool calls with path', async () => {
 test('runTurn does not forward unknown tool results (no matching call)', async () => {
   const sent = []
   const telegram = {
-    sendMessage: async (chatId, text) => { sent.push(text) },
+    sendMessage: async (chatId, text) => {
+      sent.push(text)
+    },
     sendChatAction: async () => {},
   }
   const rest = { sendMessage: async () => {} }
@@ -1867,7 +2283,15 @@ test('runTurn does not forward unknown tool results (no matching call)', async (
   const { onEvent } = registered[0]
 
   // Result without a preceding tool_call should be ignored
-  onEvent({ type: 'chat.tool_result', payload: { messageId: 'm1', callId: 'orphan', tool: 'run_command', result: { success: true, durationMs: 10, truncated: false } } })
+  onEvent({
+    type: 'chat.tool_result',
+    payload: {
+      messageId: 'm1',
+      callId: 'orphan',
+      tool: 'run_command',
+      result: { success: true, durationMs: 10, truncated: false },
+    },
+  })
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'ok' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
@@ -1883,7 +2307,9 @@ test('runTurn does not forward unknown tool results (no matching call)', async (
 test('runTurn sends path confirmation with buttons', async () => {
   const sent = []
   const telegram = {
-    sendMessage: async (chatId, text, opts) => { sent.push({ text, opts }) },
+    sendMessage: async (chatId, text, opts) => {
+      sent.push({ text, opts })
+    },
     sendChatAction: async () => {},
   }
   const rest = { sendMessage: async () => {} }
@@ -1893,7 +2319,17 @@ test('runTurn sends path confirmation with buttons', async () => {
   const p = conv.runTurn('s1', 'hello')
   const { onEvent } = registered[0]
 
-  onEvent({ type: 'chat.path_confirmation', payload: { messageId: 'm1', callId: 'pc:1:2', tool: 'run_command', paths: ['/nonexistent-file'], reason: 'outside_workdir', workdir: '/project' } })
+  onEvent({
+    type: 'chat.path_confirmation',
+    payload: {
+      messageId: 'm1',
+      callId: 'pc:1:2',
+      tool: 'run_command',
+      paths: ['/nonexistent-file'],
+      reason: 'outside_workdir',
+      workdir: '/project',
+    },
+  })
   onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'ok' } })
   onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
   await p
@@ -1926,7 +2362,13 @@ test('handleCallback path_confirm:allow calls confirmPath with approved=true', a
       confirmCalls.push({ sessionId, callId, approved, alwaysAllow })
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = 's1'
   conv.state.pendingPathConfirms = new Map([['abc:def', { sessionId: 's1', messageId: 'pc1' }]])
 
@@ -1952,7 +2394,13 @@ test('handleCallback path_confirm:deny calls confirmPath with approved=false', a
       confirmCalls.push({ sessionId, callId, approved, alwaysAllow })
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = 's1'
   conv.state.pendingPathConfirms = new Map([['abc:def', { sessionId: 's1', messageId: 'pc1' }]])
 
@@ -1971,10 +2419,20 @@ test('handleCallback path_confirm:always switches the session to dangerous mode 
   }
   const rest = {
     sendMessage: async () => {},
-    confirmPath: async (...a) => { calls.push(['confirmPath', ...a]) },
-    setDangerLevel: async (...a) => { calls.push(['setDangerLevel', ...a]) },
+    confirmPath: async (...a) => {
+      calls.push(['confirmPath', ...a])
+    },
+    setDangerLevel: async (...a) => {
+      calls.push(['setDangerLevel', ...a])
+    },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = 's1'
   conv.state.pendingPathConfirms = new Map([['abc:def', { sessionId: 's1', messageId: 'pc1' }]])
 
@@ -2000,7 +2458,13 @@ test('handleCallback path_confirm:always also sets danger level to dangerous', a
       dangerCalls.push({ sessionId, dangerLevel })
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = 's1'
   conv.state.pendingPathConfirms = new Map([['abc:def', { sessionId: 's1', messageId: 'pc1' }]])
 
@@ -2025,7 +2489,13 @@ test('handleCallback path_confirm:allow does NOT set danger level', async () => 
       dangerCalls.push({ sessionId, dangerLevel })
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = 's1'
   conv.state.pendingPathConfirms = new Map([['abc:def', { sessionId: 's1', messageId: 'pc1' }]])
 
@@ -2042,7 +2512,9 @@ test('path confirmation buttons are removed when the turn ends', async () => {
       return { message_id: 'm1' }
     },
     sendChatAction: async () => {},
-    editMessageReplyMarkup: async (chatId, messageId, markup) => { edited.push({ chatId, messageId, markup }) },
+    editMessageReplyMarkup: async (chatId, messageId, markup) => {
+      edited.push({ chatId, messageId, markup })
+    },
   }
   const rest = { sendMessage: async () => {} }
   const { subscribe, registered } = fakeSubscribe()
@@ -2052,7 +2524,10 @@ test('path confirmation buttons are removed when the turn ends', async () => {
   const onEvent = registered[0].onEvent
 
   // The agent requests a path confirmation.
-  onEvent({ type: 'chat.path_confirmation', payload: { callId: 'pc1', tool: 'bash', paths: ['/etc'], reason: 'outside' } })
+  onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'pc1', tool: 'bash', paths: ['/etc'], reason: 'outside' },
+  })
   // Let the .then() from _showPathConfirmation set the messageId.
   await new Promise((r) => setImmediate(r))
   // The agent continues and the turn ends.
@@ -2081,7 +2556,13 @@ test('handleCallback path_confirm falls back to state.sessionId when no pendingP
       confirmCalls.push({ sessionId, callId, approved, alwaysAllow })
     },
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = 's1'
 
   await conv.handleCallback('path_confirm:abc:def:allow')
@@ -2095,14 +2576,22 @@ test('handleCallback path_confirm falls back to state.sessionId when no pendingP
 test('handleCallback path_confirm with no session says no active session', async () => {
   const sent = []
   const telegram = {
-    sendMessage: async (chatId, text) => { sent.push(text) },
+    sendMessage: async (chatId, text) => {
+      sent.push(text)
+    },
     sendChatAction: async () => {},
   }
   const rest = {
     sendMessage: async () => {},
     confirmPath: async () => {},
   }
-  const conv = new Conversation({ chatId: 'c1', telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger })
+  const conv = new Conversation({
+    chatId: 'c1',
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+  })
   conv.state.sessionId = null
 
   await conv.handleCallback('path_confirm:abc:def:allow')
@@ -2120,10 +2609,18 @@ test('handleCallback path_confirm with no session says no active session', async
 
 function runtimeRest(overrides = {}) {
   return {
-    async getLocale() { return 'fr' },
-    async sendMessage() { return {} },
-    async confirmPath() { return { success: true } },
-    async stopSession() { return { success: true } },
+    async getLocale() {
+      return 'fr'
+    },
+    async sendMessage() {
+      return {}
+    },
+    async confirmPath() {
+      return { success: true }
+    },
+    async stopSession() {
+      return { success: true }
+    },
     ...overrides,
   }
 }
@@ -2140,15 +2637,31 @@ async function until(check, timeoutMs = 1000) {
 test('runtime: a path confirmation click is handled while the turn waits for it', async () => {
   const telegram = fakeTelegram()
   const confirmed = []
-  const rest = runtimeRest({ async confirmPath(sessionId, callId, approved) { confirmed.push({ sessionId, callId, approved }); return { success: true } } })
+  const rest = runtimeRest({
+    async confirmPath(sessionId, callId, approved) {
+      confirmed.push({ sessionId, callId, approved })
+      return { success: true }
+    },
+  })
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest, subscribe, logger: noopLogger, auth: { userId: 1 } })
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: '/send s1 fais un ls sur /root' } })
   assert.ok(await until(() => registered.length > 0), 'the turn should have started')
   // The agent asks for a confirmation; the turn now waits for the answer.
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'c1', tool: 'run_command', paths: ['/root'], reason: 'outside_workdir' } })
-  telegram._push({ update_id: 2, callback_query: { id: 'cb1', from: { id: 1 }, message: { message_id: 50, chat: { id: 7 } }, data: 'path_confirm:c1:allow' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'c1', tool: 'run_command', paths: ['/root'], reason: 'outside_workdir' },
+  })
+  telegram._push({
+    update_id: 2,
+    callback_query: {
+      id: 'cb1',
+      from: { id: 1 },
+      message: { message_id: 50, chat: { id: 7 } },
+      data: 'path_confirm:c1:allow',
+    },
+  })
 
   const handled = await until(() => confirmed.length > 0)
   r.stop()
@@ -2177,7 +2690,12 @@ test('runtime: /stop is handled while a turn runs', async () => {
 test('runtime: messages of one chat still run one after the other', async () => {
   const telegram = fakeTelegram()
   const sentToOpenFox = []
-  const rest = runtimeRest({ async sendMessage(sessionId, content) { sentToOpenFox.push(content); return {} } })
+  const rest = runtimeRest({
+    async sendMessage(sessionId, content) {
+      sentToOpenFox.push(content)
+      return {}
+    },
+  })
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest, subscribe, logger: noopLogger, auth: { userId: 1 } })
   r.start()
@@ -2197,14 +2715,27 @@ test('runtime: messages of one chat still run one after the other', async () => 
 test('runtime: the confirmation buttons are removed once answered', async () => {
   const telegram = fakeTelegram()
   const edited = []
-  telegram.editMessageReplyMarkup = async (chatId, messageId) => { edited.push({ chatId, messageId }) }
+  telegram.editMessageReplyMarkup = async (chatId, messageId) => {
+    edited.push({ chatId, messageId })
+  }
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest: runtimeRest(), subscribe, logger: noopLogger, auth: { userId: 1 } })
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: '/send s1 ls' } })
   assert.ok(await until(() => registered.length > 0))
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'c1', tool: 'run_command', paths: ['/root'], reason: 'outside_workdir' } })
-  telegram._push({ update_id: 2, callback_query: { id: 'cb1', from: { id: 1 }, message: { message_id: 50, chat: { id: 7 } }, data: 'path_confirm:c1:allow' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'c1', tool: 'run_command', paths: ['/root'], reason: 'outside_workdir' },
+  })
+  telegram._push({
+    update_id: 2,
+    callback_query: {
+      id: 'cb1',
+      from: { id: 1 },
+      message: { message_id: 50, chat: { id: 7 } },
+      data: 'path_confirm:c1:allow',
+    },
+  })
 
   const removed = await until(() => edited.length > 0)
   r.stop()
@@ -2246,7 +2777,13 @@ test('OpenFoxRestClient.stopSession POSTs to /api/sessions/:id/stop', async () =
 test('handleText /stop stops the running session on OpenFox', async () => {
   const sent = []
   const stopped = []
-  const rest = { sendMessage: async () => {}, stopSession: async (id) => { stopped.push(id); return { success: true } } }
+  const rest = {
+    sendMessage: async () => {},
+    stopSession: async (id) => {
+      stopped.push(id)
+      return { success: true }
+    },
+  }
   const { subscribe } = fakeSubscribe()
   const conv = new Conversation({
     chatId: 'c1',
@@ -2266,7 +2803,12 @@ test('handleText /stop stops the running session on OpenFox', async () => {
 
 test('handleText /stop still stops waiting when OpenFox cannot stop the session', async () => {
   const sent = []
-  const rest = { sendMessage: async () => {}, stopSession: async () => { throw new Error('OpenFox 500: boom') } }
+  const rest = {
+    sendMessage: async () => {},
+    stopSession: async () => {
+      throw new Error('OpenFox 500: boom')
+    },
+  }
   const { subscribe } = fakeSubscribe()
   const conv = new Conversation({
     chatId: 'c1',
@@ -2280,13 +2822,20 @@ test('handleText /stop still stops waiting when OpenFox cannot stop the session'
   await conv.handleText('/stop')
   await p
 
-  assert.ok(sent.some((t) => t.includes('boom')), `the failure is reported, got: ${JSON.stringify(sent)}`)
+  assert.ok(
+    sent.some((t) => t.includes('boom')),
+    `the failure is reported, got: ${JSON.stringify(sent)}`,
+  )
 })
 
 test('handleText /stop with no running turn does not call OpenFox', async () => {
   const sent = []
   let calls = 0
-  const rest = { stopSession: async () => { calls++ } }
+  const rest = {
+    stopSession: async () => {
+      calls++
+    },
+  }
   const conv = new Conversation({
     chatId: 'c1',
     telegram: { sendMessage: async (c, t) => sent.push(t), sendChatAction: async () => {} },
@@ -2306,11 +2855,29 @@ test('handleText /stop with no running turn does not call OpenFox', async () => 
 test('runtime: any inline keyboard is removed once one of its buttons is clicked', async () => {
   const telegram = fakeTelegram()
   const edited = []
-  telegram.editMessageReplyMarkup = async (chatId, messageId) => { edited.push({ chatId, messageId }) }
-  const rest = runtimeRest({ async listSessions() { return [] }, async listProjects() { return [{ id: 'p1', name: 'P' }] } })
-  const r = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 } })
+  telegram.editMessageReplyMarkup = async (chatId, messageId) => {
+    edited.push({ chatId, messageId })
+  }
+  const rest = runtimeRest({
+    async listSessions() {
+      return []
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'P' }]
+    },
+  })
+  const r = createRuntime({
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+  })
   r.start()
-  telegram._push({ update_id: 1, callback_query: { id: 'cb1', from: { id: 1 }, message: { message_id: 61, chat: { id: 7 } }, data: 'proj:p1' } })
+  telegram._push({
+    update_id: 1,
+    callback_query: { id: 'cb1', from: { id: 1 }, message: { message_id: 61, chat: { id: 7 } }, data: 'proj:p1' },
+  })
   const removed = await until(() => edited.length > 0)
   r.stop()
   assert.ok(removed, 'a project list must not stay clickable once a project is picked')
@@ -2319,7 +2886,14 @@ test('runtime: any inline keyboard is removed once one of its buttons is clicked
 
 test('the reply keyboard comes with the session confirmation: icons, no slash, stays shown', async () => {
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { return { messages: [] } } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { messages: [] }
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.stage = 'pick_session'
   conv._cachedSessions = [{ id: 's1', title: 'Sess' }]
@@ -2331,22 +2905,36 @@ test('the reply keyboard comes with the session confirmation: icons, no slash, s
   assert.equal(replyKeyboards[0].is_persistent, true)
 })
 
-
 test('the keyboard keys work like their commands', async () => {
   const telegram = fakeTelegram()
   let listed = 0
   const rest = {
-    async listProjects() { listed++; return [] },
-    async listAgents() { return [{ id: 'builder', name: 'Builder' }] },
-    async getLocale() { return 'fr' },
+    async listProjects() {
+      listed++
+      return []
+    },
+    async listAgents() {
+      return [{ id: 'builder', name: 'Builder' }]
+    },
+    async getLocale() {
+      return 'fr'
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText(KEYS.start)
   assert.equal(listed, 1, 'the start key shows the projects like /start')
   await conv.handleText(KEYS.stop)
-  assert.ok(telegram.sent.some((m) => m.text.includes('Rien à arrêter')), 'the stop key works like /stop')
+  assert.ok(
+    telegram.sent.some((m) => m.text.includes('Rien à arrêter')),
+    'the stop key works like /stop',
+  )
   await conv.handleText(KEYS.agents)
-  assert.ok(telegram.sent.some((m) => m.extra?.reply_markup?.inline_keyboard?.flat().some((b) => b.callback_data === 'agent:builder')), 'the agents key lists the agents')
+  assert.ok(
+    telegram.sent.some((m) =>
+      m.extra?.reply_markup?.inline_keyboard?.flat().some((b) => b.callback_data === 'agent:builder'),
+    ),
+    'the agents key lists the agents',
+  )
 })
 
 test('a typed word without slash is not a command', async () => {
@@ -2355,7 +2943,15 @@ test('a typed word without slash is not a command', async () => {
   const conv = new Conversation({
     chatId: 1,
     telegram,
-    rest: { async listProjects() { listed++; return [] }, async getLocale() { return 'fr' } },
+    rest: {
+      async listProjects() {
+        listed++
+        return []
+      },
+      async getLocale() {
+        return 'fr'
+      },
+    },
     logger: noopLogger,
     subscribe: fakeSubscribe().subscribe,
   })
@@ -2383,28 +2979,54 @@ test('the "no active session" reply sends the current keyboard, replacing an out
   // without icons, after an update or a restart) sends text that is no longer
   // a command, which lands here.
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText('start')
   const reply = telegram.sent.at(-1)
   assert.ok(reply.text.includes('Pas de session active'))
-  assert.deepEqual(reply.extra?.reply_markup?.keyboard, [[KEYS.start]], "without a session only the start key")
+  assert.deepEqual(reply.extra?.reply_markup?.keyboard, [[KEYS.start]], 'without a session only the start key')
   assert.equal(reply.extra?.reply_markup?.is_persistent, true)
 })
 
 test('creating a session and /continue also bring the keyboard', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getLocale() { return 'fr' },
-    async createSession(projectId, title) { return { id: 's9', title } },
+    async getLocale() {
+      return 'fr'
+    },
+    async createSession(projectId, title) {
+      return { id: 's9', title }
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText('/continue s2')
-  assert.deepEqual(telegram.sent.at(-1).extra?.reply_markup?.keyboard, [[KEYS.start, KEYS.stop, KEYS.agents, KEYS.status]])
+  assert.deepEqual(telegram.sent.at(-1).extra?.reply_markup?.keyboard, [
+    [KEYS.start, KEYS.stop, KEYS.agents, KEYS.status],
+  ])
 })
 
 test('help is gone: /help is no command, and no help key or button', async () => {
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText('/help')
   assert.ok(!telegram.sent.some((m) => /^Menu/.test(m.text)), 'no help menu')
   assert.ok(telegram.sent.at(-1).text.includes('Pas de session active'), '/help is plain text, like any other message')
@@ -2423,24 +3045,46 @@ test('runtime: without an authorized ID, messages and clicks are ignored (fail c
   const warnings = []
   const logger = { ...noopLogger, warn: (msg, data) => warnings.push({ msg, data }) }
   let listed = 0
-  const rest = runtimeRest({ async listProjects() { listed++; return [] } })
+  const rest = runtimeRest({
+    async listProjects() {
+      listed++
+      return []
+    },
+  })
   const r = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger, auth: {} })
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 555 }, text: '/start' } })
-  telegram._push({ update_id: 2, callback_query: { id: 'cb1', from: { id: 555 }, message: { message_id: 3, chat: { id: 7 } }, data: 'proj:p1' } })
+  telegram._push({
+    update_id: 2,
+    callback_query: { id: 'cb1', from: { id: 555 }, message: { message_id: 3, chat: { id: 7 } }, data: 'proj:p1' },
+  })
   await sleep(150)
   r.stop()
   assert.equal(listed, 0, 'nobody may drive the bot while no ID is set')
   assert.equal(telegram.sent.length, 0)
   assert.equal(telegram.answered.length, 0)
-  assert.ok(warnings.some((w) => w.data?.senderId === 555), 'the warning gives the sender ID to configure')
+  assert.ok(
+    warnings.some((w) => w.data?.senderId === 555),
+    'the warning gives the sender ID to configure',
+  )
 })
 
 test('runtime: another user than the authorized ID is ignored', async () => {
   const telegram = fakeTelegram()
   let listed = 0
-  const rest = runtimeRest({ async listProjects() { listed++; return [] } })
-  const r = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 } })
+  const rest = runtimeRest({
+    async listProjects() {
+      listed++
+      return []
+    },
+  })
+  const r = createRuntime({
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+  })
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 555 }, text: '/start' } })
   await sleep(150)
@@ -2471,9 +3115,17 @@ function questionConv(overrides = {}) {
   const answers = []
   const sentToSession = []
   const rest = {
-    async getLocale() { return 'fr' },
-    async sendMessage(sessionId, content) { sentToSession.push(content); return {} },
-    async answerQuestion(sessionId, callId, answer) { answers.push({ sessionId, callId, answer }); return { success: true } },
+    async getLocale() {
+      return 'fr'
+    },
+    async sendMessage(sessionId, content) {
+      sentToSession.push(content)
+      return {}
+    },
+    async answerQuestion(sessionId, callId, answer) {
+      answers.push({ sessionId, callId, answer })
+      return { success: true }
+    },
     ...overrides,
   }
   const { subscribe, registered } = fakeSubscribe()
@@ -2483,7 +3135,13 @@ function questionConv(overrides = {}) {
 
 test('OpenFoxRestClient.answerQuestion POSTs {callId, answer} to /api/sessions/:id/answer', async () => {
   const calls = []
-  const client = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: async (url, opts) => { calls.push([String(url), opts]); return { status: 200, json: async () => ({ success: true }) } } })
+  const client = new OpenFoxRestClient({
+    baseUrl: 'http://x',
+    fetchImpl: async (url, opts) => {
+      calls.push([String(url), opts])
+      return { status: 200, json: async () => ({ success: true }) }
+    },
+  })
   await client.answerQuestion('s1', 'q1', 'oui')
   assert.ok(calls[0][0].includes('/api/sessions/s1/answer'))
   assert.equal(calls[0][1].method, 'POST')
@@ -2494,28 +3152,51 @@ test('a choice question shows one button per option and a click answers it', asy
   const { conv, telegram, answers, registered } = questionConv()
   const turn = conv.handleText('/send s1 aide-moi')
   await sleep(5)
-  registered[0].onEvent({ type: 'chat.ask_user', payload: { callId: 'q1', question: 'Quel langage ?', type: 'choice', options: [{ value: 'ts', label: 'TypeScript' }, { value: 'py', label: 'Python' }] } })
+  registered[0].onEvent({
+    type: 'chat.ask_user',
+    payload: {
+      callId: 'q1',
+      question: 'Quel langage ?',
+      type: 'choice',
+      options: [
+        { value: 'ts', label: 'TypeScript' },
+        { value: 'py', label: 'Python' },
+      ],
+    },
+  })
   registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'waiting_for_user' } })
   const q = telegram.sent.at(-1)
   assert.ok(q.text.includes('Quel langage ?'))
   const buttons = q.extra.reply_markup.inline_keyboard.flat()
-  assert.deepEqual(buttons.map((b) => b.text), ['TypeScript', 'Python'])
+  assert.deepEqual(
+    buttons.map((b) => b.text),
+    ['TypeScript', 'Python'],
+  )
 
   await conv.handleCallback(buttons[1].callback_data)
   assert.deepEqual(answers, [{ sessionId: 's1', callId: 'q1', answer: 'py' }])
   registered[0].onEvent({ type: 'chat.delta', payload: { messageId: 'm2', content: 'Va pour Python.' } })
   registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'm2', reason: 'complete' } })
   await turn
-  assert.ok(telegram.sent.some((m) => m.text === 'Va pour Python.'), 'waiting_for_user does not end the turn; the answer is forwarded')
+  assert.ok(
+    telegram.sent.some((m) => m.text === 'Va pour Python.'),
+    'waiting_for_user does not end the turn; the answer is forwarded',
+  )
 })
 
 test('a confirm question answers yes or no', async () => {
   const { conv, telegram, answers, registered } = questionConv()
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
-  registered[0].onEvent({ type: 'chat.ask_user', payload: { callId: 'q2', question: 'Je supprime ?', type: 'confirm' } })
+  registered[0].onEvent({
+    type: 'chat.ask_user',
+    payload: { callId: 'q2', question: 'Je supprime ?', type: 'confirm' },
+  })
   const buttons = telegram.sent.at(-1).extra.reply_markup.inline_keyboard.flat()
-  assert.deepEqual(buttons.map((b) => b.text), ['Oui', 'Non'])
+  assert.deepEqual(
+    buttons.map((b) => b.text),
+    ['Oui', 'Non'],
+  )
   await conv.handleCallback(buttons[1].callback_data)
   assert.deepEqual(answers, [{ sessionId: 's1', callId: 'q2', answer: 'no' }])
   conv.stopTurn()
@@ -2539,7 +3220,21 @@ test('the turn watchdog does not expire while a question waits for its answer', 
   const timer = fakeTimer()
   const telegram = fakeTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe, timer })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+    timer,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   registered[0].onEvent({ type: 'chat.ask_user', payload: { callId: 'q4', question: 'Alors ?', type: 'text' } })
@@ -2553,7 +3248,12 @@ test('the turn watchdog does not expire while a question waits for its answer', 
 test('runtime: an answer to a text question is handled while the turn runs', async () => {
   const telegram = fakeTelegram()
   const answers = []
-  const rest = runtimeRest({ async answerQuestion(sessionId, callId, answer) { answers.push(answer); return { success: true } } })
+  const rest = runtimeRest({
+    async answerQuestion(sessionId, callId, answer) {
+      answers.push(answer)
+      return { success: true }
+    },
+  })
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest, subscribe, logger: noopLogger, auth: { userId: 1 } })
   r.start()
@@ -2580,11 +3280,25 @@ test('the active session is restored after a restart', async () => {
   const storage = memoryStorage()
   const sentToSession = []
   const rest = {
-    async getLocale() { return 'fr' },
-    async getSessionDetail() { return { messages: [] } },
-    async sendMessage(sessionId, content) { sentToSession.push({ sessionId, content }); return {} },
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { messages: [] }
+    },
+    async sendMessage(sessionId, content) {
+      sentToSession.push({ sessionId, content })
+      return {}
+    },
   }
-  const before = new Conversation({ chatId: 7, telegram: fakeTelegram(), rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe, storage })
+  const before = new Conversation({
+    chatId: 7,
+    telegram: fakeTelegram(),
+    rest,
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+    storage,
+  })
   before.state.projectId = 'p1'
   before.state.stage = 'pick_session'
   before._cachedSessions = [{ id: 's1', title: 'Sess' }]
@@ -2603,7 +3317,14 @@ test('the active session is restored after a restart', async () => {
 })
 
 test('a chat with nothing stored starts without a session', () => {
-  const conv = new Conversation({ chatId: 8, telegram: fakeTelegram(), rest: {}, logger: noopLogger, subscribe: fakeSubscribe().subscribe, storage: memoryStorage() })
+  const conv = new Conversation({
+    chatId: 8,
+    telegram: fakeTelegram(),
+    rest: {},
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+    storage: memoryStorage(),
+  })
   assert.equal(conv.state.sessionId ?? null, null)
 })
 
@@ -2611,12 +3332,31 @@ test('runtime: the storage reaches the conversations', async () => {
   const storage = memoryStorage()
   storage.set('chat:7', JSON.stringify({ projectId: 'p1', sessionId: 's1' }))
   const sentToSession = []
-  const rest = runtimeRest({ async sendMessage(sessionId, content) { sentToSession.push(sessionId); return {} } })
-  const r = createRuntime({ telegram: fakeTelegram(), rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 }, storage })
+  const rest = runtimeRest({
+    async sendMessage(sessionId, content) {
+      sentToSession.push(sessionId)
+      return {}
+    },
+  })
+  const r = createRuntime({
+    telegram: fakeTelegram(),
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+  })
   r.start()
   r.stop()
   const telegram = fakeTelegram()
-  const r2 = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 }, storage })
+  const r2 = createRuntime({
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+  })
   r2.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: 'salut' } })
   const ok = await until(() => sentToSession.length > 0)
@@ -2631,17 +3371,31 @@ test('runtime: the storage reaches the conversations', async () => {
 
 function sessionRest(session, overrides = {}) {
   return {
-    async getLocale() { return 'fr' },
-    async listAgents() { return [{ id: 'builder', name: 'Builder' }] },
-    async listProjects() { return [{ id: 'p1', name: 'Mon projet' }] },
-    async getSessionDetail() { return { session, messages: [], contextState: { currentTokens: 12000, maxTokens: 80000 } } },
+    async getLocale() {
+      return 'fr'
+    },
+    async listAgents() {
+      return [{ id: 'builder', name: 'Builder' }]
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Mon projet' }]
+    },
+    async getSessionDetail() {
+      return { session, messages: [], contextState: { currentTokens: 12000, maxTokens: 80000 } }
+    },
     ...overrides,
   }
 }
 
 test('OpenFoxRestClient.setNightMode PUTs {nightMode} to /api/sessions/:id/night-mode', async () => {
   const calls = []
-  const client = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: async (url, opts) => { calls.push([String(url), opts]); return { status: 200, json: async () => ({ session: { nightMode: true } }) } } })
+  const client = new OpenFoxRestClient({
+    baseUrl: 'http://x',
+    fetchImpl: async (url, opts) => {
+      calls.push([String(url), opts])
+      return { status: 200, json: async () => ({ session: { nightMode: true } }) }
+    },
+  })
   await client.setNightMode('s1', true)
   assert.ok(calls[0][0].includes('/api/sessions/s1/night-mode'))
   assert.equal(calls[0][1].method, 'PUT')
@@ -2651,7 +3405,15 @@ test('OpenFoxRestClient.setNightMode PUTs {nightMode} to /api/sessions/:id/night
 test('the agents list ends with a night mode button showing its state, and it toggles', async () => {
   const toggled = []
   const telegram = fakeTelegram()
-  const rest = sessionRest({ id: 's1', title: 'Sess', nightMode: false }, { async setNightMode(id, on) { toggled.push({ id, on }); return { session: { nightMode: on } } } })
+  const rest = sessionRest(
+    { id: 's1', title: 'Sess', nightMode: false },
+    {
+      async setNightMode(id, on) {
+        toggled.push({ id, on })
+        return { session: { nightMode: on } }
+      },
+    },
+  )
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's1'
   conv.state.stage = 'active'
@@ -2664,7 +3426,13 @@ test('the agents list ends with a night mode button showing its state, and it to
 
 test('without an active session the agents list has no night mode button', async () => {
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: sessionRest({}), logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: sessionRest({}),
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText('/agents')
   const buttons = telegram.sent.at(-1).extra.reply_markup.inline_keyboard.flat()
   assert.ok(!buttons.some((b) => /nuit/i.test(b.text)))
@@ -2672,7 +3440,13 @@ test('without an active session the agents list has no night mode button', async
 
 test('the session confirmation warns when night mode is on', async () => {
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: sessionRest({ id: 's1', title: 'Sess', nightMode: true }), logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: sessionRest({ id: 's1', title: 'Sess', nightMode: true }),
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   conv.state.stage = 'pick_session'
   conv._cachedSessions = [{ id: 's1', title: 'Sess' }]
   await conv.select('1')
@@ -2681,19 +3455,33 @@ test('the session confirmation warns when night mode is on', async () => {
 
 test('/status shows the project, session, agent, night mode, activity and context', async () => {
   const telegram = fakeTelegram()
-  const rest = sessionRest({ id: 's1', title: 'Plugin Telegram', projectId: 'p1', mode: 'builder', nightMode: true, isRunning: true })
+  const rest = sessionRest({
+    id: 's1',
+    title: 'Plugin Telegram',
+    projectId: 'p1',
+    mode: 'builder',
+    nightMode: true,
+    isRunning: true,
+  })
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.projectId = 'p1'
   conv.state.sessionId = 's1'
   conv.state.stage = 'active'
   await conv.handleText('/status')
   const text = telegram.sent.at(-1).text
-  for (const part of ['Mon projet', 'Plugin Telegram', 'builder', 'Mode nuit', 'en cours', '12', '80']) assert.ok(text.includes(part), `missing "${part}" in: ${text}`)
+  for (const part of ['Mon projet', 'Plugin Telegram', 'builder', 'Mode nuit', 'en cours', '12', '80'])
+    assert.ok(text.includes(part), `missing "${part}" in: ${text}`)
 })
 
 test('/status without an active session says so', async () => {
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: sessionRest({}), logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: sessionRest({}),
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText('/status')
   assert.ok(telegram.sent.at(-1).text.includes('Pas de session active'))
 })
@@ -2703,9 +3491,15 @@ test('/status without an active session says so', async () => {
 // ---------------------------------------------------------------------------
 
 test('markdownToTelegramHtml converts the common markdown', () => {
-  assert.equal(markdownToTelegramHtml('**gras** et *italique* et ~~barré~~'), '<b>gras</b> et <i>italique</i> et <s>barré</s>')
+  assert.equal(
+    markdownToTelegramHtml('**gras** et *italique* et ~~barré~~'),
+    '<b>gras</b> et <i>italique</i> et <s>barré</s>',
+  )
   assert.equal(markdownToTelegramHtml('le code `a < b` ici'), 'le code <code>a &lt; b</code> ici')
-  assert.equal(markdownToTelegramHtml('[docs](https://ex.com/a?b=1&c=2)'), '<a href="https://ex.com/a?b=1&amp;c=2">docs</a>')
+  assert.equal(
+    markdownToTelegramHtml('[docs](https://ex.com/a?b=1&c=2)'),
+    '<a href="https://ex.com/a?b=1&amp;c=2">docs</a>',
+  )
   assert.equal(markdownToTelegramHtml('## Titre'), '<b>Titre</b>')
   assert.equal(markdownToTelegramHtml('- un\n* deux'), '• un\n• deux')
   assert.equal(markdownToTelegramHtml('> cité'), '<blockquote>cité</blockquote>')
@@ -2727,7 +3521,20 @@ test('markdownToTelegramHtml leaves snake_case and lone stars alone', () => {
 test('the final answer is sent formatted', async () => {
   const telegram = fakeTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   registered[0].onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Voici **le résultat**.' } })
@@ -2749,7 +3556,20 @@ test('a chunk Telegram cannot parse is sent as plain text', async () => {
     },
   }
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   registered[0].onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Voici **le résultat**.' } })
@@ -2772,8 +3592,12 @@ function progressTelegram() {
     await base(chatId, text, extra)
     return { message_id: nextId++ }
   }
-  t.editMessageText = async (chatId, messageId, text, extra) => { edits.push({ messageId, text, extra }) }
-  t.editMessageReplyMarkup = async (chatId, messageId, markup) => { edits.push({ messageId, markup }) }
+  t.editMessageText = async (chatId, messageId, text, extra) => {
+    edits.push({ messageId, text, extra })
+  }
+  t.editMessageReplyMarkup = async (chatId, messageId, markup) => {
+    edits.push({ messageId, markup })
+  }
   t.edits = edits
   return t
 }
@@ -2795,7 +3619,20 @@ test('TelegramClient.sendMessage returns the sent message and editMessageText ed
 test('tool calls show in one progress message, edited as they run and finish', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   const ev = registered[0].onEvent
@@ -2821,11 +3658,27 @@ test('tool calls show in one progress message, edited as they run and finish', a
 test('a long turn keeps the last 15 steps in its progress message', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   for (let i = 1; i <= 20; i++) {
-    registered[0].onEvent({ type: 'chat.tool_call', payload: { callId: `c${i}`, tool: 'read_file', args: { path: `f${i}.ts` } } })
+    registered[0].onEvent({
+      type: 'chat.tool_call',
+      payload: { callId: `c${i}`, tool: 'read_file', args: { path: `f${i}.ts` } },
+    })
     registered[0].onEvent({ type: 'chat.tool_result', payload: { callId: `c${i}`, result: { success: true } } })
   }
   await sleep(50)
@@ -2846,13 +3699,25 @@ test('a long turn keeps the last 15 steps in its progress message', async () => 
 test('a message sent during a turn is queued on OpenFox and its answer forwarded too', async () => {
   const telegram = fakeTelegram()
   const sentToSession = []
-  const rest = { async getLocale() { return 'fr' }, async sendMessage(sessionId, content) { sentToSession.push({ sessionId, content }); return {} } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async sendMessage(sessionId, content) {
+      sentToSession.push({ sessionId, content })
+      return {}
+    },
+  }
   const { subscribe, registered } = fakeSubscribe()
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe })
   const turn = conv.handleText('/send s1 première tâche')
   await sleep(5)
   await conv.handleText('et ensuite ceci')
-  assert.deepEqual(sentToSession.map((m) => m.content), ['première tâche', 'et ensuite ceci'], 'sent to OpenFox at once')
+  assert.deepEqual(
+    sentToSession.map((m) => m.content),
+    ['première tâche', 'et ensuite ceci'],
+    'sent to OpenFox at once',
+  )
   assert.ok(telegram.sent.at(-1).text.includes('file'), 'the user is told it is queued')
 
   const ev = registered[0].onEvent
@@ -2869,7 +3734,18 @@ test('a message sent during a turn is queued on OpenFox and its answer forwarded
 
 test('a command during a turn is not queued on OpenFox', async () => {
   const sentToSession = []
-  const rest = { async getLocale() { return 'fr' }, async sendMessage(sessionId, content) { sentToSession.push(content); return {} }, async stopSession() { return {} } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async sendMessage(sessionId, content) {
+      sentToSession.push(content)
+      return {}
+    },
+    async stopSession() {
+      return {}
+    },
+  }
   const { subscribe } = fakeSubscribe()
   const conv = new Conversation({ chatId: 1, telegram: fakeTelegram(), rest, logger: noopLogger, subscribe })
   const turn = conv.handleText('/send s1 tâche')
@@ -2882,7 +3758,12 @@ test('a command during a turn is not queued on OpenFox', async () => {
 test('runtime: a message during a turn reaches OpenFox without waiting for the turn', async () => {
   const telegram = fakeTelegram()
   const sentToSession = []
-  const rest = runtimeRest({ async sendMessage(sessionId, content) { sentToSession.push(content); return {} } })
+  const rest = runtimeRest({
+    async sendMessage(sessionId, content) {
+      sentToSession.push(content)
+      return {}
+    },
+  })
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest, subscribe, logger: noopLogger, auth: { userId: 1 } })
   r.start()
@@ -2898,7 +3779,21 @@ test('the turn watchdog restarts on activity, so a long busy turn does not expir
   const timer = fakeTimer()
   const telegram = fakeTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe, timer })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+    timer,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   registered[0].onEvent({ type: 'chat.tool_call', payload: { callId: 'c1', tool: 'read_file', args: { path: 'a' } } })
@@ -2906,7 +3801,10 @@ test('the turn watchdog restarts on activity, so a long busy turn does not expir
   assert.ok(!telegram.sent.some((m) => m.text.includes('expiré')), 'the first deadline was moved by the activity')
   timer._fireTimeout(2)
   await turn
-  assert.ok(telegram.sent.some((m) => m.text.includes('expiré')), 'still expires after inactivity')
+  assert.ok(
+    telegram.sent.some((m) => m.text.includes('expiré')),
+    'still expires after inactivity',
+  )
 })
 
 // ---------------------------------------------------------------------------
@@ -2922,25 +3820,46 @@ test('toAttachment: images and PDFs as data URLs, text as text, other binaries r
   assert.equal(img.size, 3)
   assert.equal(img.filename, 'photo.jpg')
   assert.ok(img.id)
-  assert.equal(toAttachment({ bytes: bytes('%PDF'), filename: 'a.pdf', mimeType: 'application/pdf' }).data, 'data:application/pdf;base64,JVBERg==')
-  assert.equal(toAttachment({ bytes: bytes('{"a":1}'), filename: 'a.json', mimeType: 'application/json' }).data, '{"a":1}')
+  assert.equal(
+    toAttachment({ bytes: bytes('%PDF'), filename: 'a.pdf', mimeType: 'application/pdf' }).data,
+    'data:application/pdf;base64,JVBERg==',
+  )
+  assert.equal(
+    toAttachment({ bytes: bytes('{"a":1}'), filename: 'a.json', mimeType: 'application/json' }).data,
+    '{"a":1}',
+  )
   // Telegram often sends code files as application/octet-stream: valid UTF-8 is text.
   const code = toAttachment({ bytes: bytes('const é = 1'), filename: 'a.ts', mimeType: 'application/octet-stream' })
   assert.equal(code.data, 'const é = 1')
   assert.equal(code.mimeType, 'text/plain')
-  assert.equal(toAttachment({ bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00]), filename: 'a.zip', mimeType: 'application/zip' }), null)
+  assert.equal(
+    toAttachment({
+      bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00]),
+      filename: 'a.zip',
+      mimeType: 'application/zip',
+    }),
+    null,
+  )
 })
 
 test('a photo with a caption is sent to the session as an attachment', async () => {
   const telegram = fakeTelegram()
   telegram.downloadFile = async (fileId) => (fileId === 'big' ? bytes('IMG') : null)
   const sent = []
-  const rest = runtimeRest({ async sendMessage(sessionId, content, attachments) { sent.push({ sessionId, content, attachments }); return {} } })
+  const rest = runtimeRest({
+    async sendMessage(sessionId, content, attachments) {
+      sent.push({ sessionId, content, attachments })
+      return {}
+    },
+  })
   const { subscribe, registered } = fakeSubscribe()
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe })
   conv.state.sessionId = 's1'
   conv.state.stage = 'active'
-  const turn = conv.handleFile({ fileId: 'big', filename: 'photo.jpg', mimeType: 'image/jpeg', size: 3 }, 'que vois-tu ?')
+  const turn = conv.handleFile(
+    { fileId: 'big', filename: 'photo.jpg', mimeType: 'image/jpeg', size: 3 },
+    'que vois-tu ?',
+  )
   assert.ok(await until(() => sent.length === 1))
   assert.equal(sent[0].content, 'que vois-tu ?')
   assert.equal(sent[0].attachments[0].data, 'data:image/jpeg;base64,SU1H')
@@ -2952,12 +3871,20 @@ test('a file without an active session, too big, or unsupported is refused with 
   const telegram = fakeTelegram()
   telegram.downloadFile = async () => new Uint8Array([0xff, 0xfe, 0x00, 0x01])
   const sent = []
-  const rest = runtimeRest({ async sendMessage(...a) { sent.push(a); return {} } })
+  const rest = runtimeRest({
+    async sendMessage(...a) {
+      sent.push(a)
+      return {}
+    },
+  })
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleFile({ fileId: 'f', filename: 'a.bin', mimeType: 'application/octet-stream', size: 4 }, '')
   assert.match(telegram.sent.at(-1).text, /session/i)
   conv.state.sessionId = 's1'
-  await conv.handleFile({ fileId: 'f', filename: 'a.bin', mimeType: 'application/octet-stream', size: 50 * 1024 * 1024 }, '')
+  await conv.handleFile(
+    { fileId: 'f', filename: 'a.bin', mimeType: 'application/octet-stream', size: 50 * 1024 * 1024 },
+    '',
+  )
   assert.match(telegram.sent.at(-1).text, /volumineux/)
   await conv.handleFile({ fileId: 'f', filename: 'a.bin', mimeType: 'application/octet-stream', size: 4 }, '')
   assert.match(telegram.sent.at(-1).text, /pris en charge/)
@@ -2967,13 +3894,39 @@ test('a file without an active session, too big, or unsupported is refused with 
 test('runtime: a photo message takes its largest size and its caption', async () => {
   const telegram = fakeTelegram()
   const asked = []
-  telegram.downloadFile = async (id) => { asked.push(id); return bytes('x') }
+  telegram.downloadFile = async (id) => {
+    asked.push(id)
+    return bytes('x')
+  }
   const sent = []
-  const rest = runtimeRest({ async sendMessage(sessionId, content, attachments) { sent.push({ content, attachments }); return {} } })
+  const rest = runtimeRest({
+    async sendMessage(sessionId, content, attachments) {
+      sent.push({ content, attachments })
+      return {}
+    },
+  })
   const storage = { get: () => JSON.stringify({ projectId: 'p', sessionId: 's1' }), set() {} }
-  const r = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 }, storage })
+  const r = createRuntime({
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+  })
   r.start()
-  telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, caption: 'regarde', photo: [{ file_id: 'small', file_size: 1 }, { file_id: 'big', file_size: 9 }] } })
+  telegram._push({
+    update_id: 1,
+    message: {
+      chat: { id: 7 },
+      from: { id: 1 },
+      caption: 'regarde',
+      photo: [
+        { file_id: 'small', file_size: 1 },
+        { file_id: 'big', file_size: 9 },
+      ],
+    },
+  })
   const ok = await until(() => sent.length === 1)
   r.stop()
   assert.ok(ok)
@@ -2986,8 +3939,20 @@ test('TelegramClient.downloadFile gets the file path then the bytes', async () =
   const urls = []
   const fetchImpl = async (url) => {
     urls.push(url)
-    if (url.endsWith('/getFile')) return { status: 200, async json() { return { ok: true, result: { file_path: 'photos/a.jpg' } } } }
-    return { status: 200, ok: true, async arrayBuffer() { return bytes('JPG').buffer } }
+    if (url.endsWith('/getFile'))
+      return {
+        status: 200,
+        async json() {
+          return { ok: true, result: { file_path: 'photos/a.jpg' } }
+        },
+      }
+    return {
+      status: 200,
+      ok: true,
+      async arrayBuffer() {
+        return bytes('JPG').buffer
+      },
+    }
   }
   const tg = new TelegramClient({ token: '123:abc', fetchImpl })
   const data = await tg.downloadFile('F1')
@@ -2997,7 +3962,16 @@ test('TelegramClient.downloadFile gets the file path then the bytes', async () =
 
 test('OpenFoxRestClient.sendMessage sends attachments only when there are some', async () => {
   const bodies = []
-  const fetchImpl = async (url, init) => { bodies.push(JSON.parse(init.body)); return { ok: true, status: 200, async json() { return {} } } }
+  const fetchImpl = async (url, init) => {
+    bodies.push(JSON.parse(init.body))
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {}
+      },
+    }
+  }
   const rest = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl })
   await rest.sendMessage('s', 'hi')
   await rest.sendMessage('s', '', [{ id: 'a' }])
@@ -3005,9 +3979,22 @@ test('OpenFoxRestClient.sendMessage sends attachments only when there are some',
 })
 
 test('the status key and the /status command in the bot menu', async () => {
-  assert.ok(BOT_COMMANDS.some((c) => c.command === 'status'), '/status is in the bot menu')
+  assert.ok(
+    BOT_COMMANDS.some((c) => c.command === 'status'),
+    '/status is in the bot menu',
+  )
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText(KEYS.status)
   assert.ok(telegram.sent.at(-1).text.includes('Pas de session active'), JSON.stringify(telegram.sent.at(-1)))
 })
@@ -3015,33 +4002,56 @@ test('the status key and the /status command in the bot menu', async () => {
 test('the agents list shows only the builder and the planner', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getLocale() { return 'fr' },
+    async getLocale() {
+      return 'fr'
+    },
     async listAgents() {
       return ['code_reviewer', 'planner', 'explorer', 'builder', 'verifier'].map((id) => ({ id, name: id }))
     },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText('/agents')
-  const ids = telegram.sent.at(-1).extra.reply_markup.inline_keyboard.flat().map((b) => b.callback_data)
+  const ids = telegram.sent
+    .at(-1)
+    .extra.reply_markup.inline_keyboard.flat()
+    .map((b) => b.callback_data)
   assert.deepEqual(ids, ['agent:builder', 'agent:planner'])
 })
 
 test('the keys under the input: only start without a session, all of them with one', async () => {
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { return { session: {}, messages: [] } } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { session: {}, messages: [] }
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText(KEYS.status)
   assert.deepEqual(telegram.sent.at(-1).extra?.reply_markup?.keyboard, [[KEYS.start]])
   await conv.handleText('/continue s2')
-  assert.deepEqual(telegram.sent.at(-1).extra?.reply_markup?.keyboard, [[KEYS.start, KEYS.stop, KEYS.agents, KEYS.status]])
+  assert.deepEqual(telegram.sent.at(-1).extra?.reply_markup?.keyboard, [
+    [KEYS.start, KEYS.stop, KEYS.agents, KEYS.status],
+  ])
 })
 
 test('the agents list is headed by the current agent, not "Agents :"', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getLocale() { return 'fr' },
-    async listAgents() { return [{ id: 'builder', name: 'Builder' }, { id: 'planner', name: 'Planner' }] },
-    async getSessionDetail() { return { session: { mode: 'planner', nightMode: false } } },
+    async getLocale() {
+      return 'fr'
+    },
+    async listAgents() {
+      return [
+        { id: 'builder', name: 'Builder' },
+        { id: 'planner', name: 'Planner' },
+      ]
+    },
+    async getSessionDetail() {
+      return { session: { mode: 'planner', nightMode: false } }
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText('/agents')
@@ -3053,7 +4063,14 @@ test('the agents list is headed by the current agent, not "Agents :"', async () 
 
 test('start closes the session and a short message brings back the start key alone', async () => {
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async listProjects() { return [{ id: 'p1', name: 'Projet 1' }] } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'Projet 1' }]
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's1'
   await conv.handleText(KEYS.start)
@@ -3067,8 +4084,12 @@ test('start closes the session and a short message brings back the start key alo
 test('choosing an agent names the session, not only its id', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getLocale() { return 'fr' },
-    async setSessionMode(id, mode) { return { id, mode, metadata: { title: 'Plugin Telegram' } } },
+    async getLocale() {
+      return 'fr'
+    },
+    async setSessionMode(id, mode) {
+      return { id, mode, metadata: { title: 'Plugin Telegram' } }
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's-123'
@@ -3080,13 +4101,31 @@ test('runtime: choosing an agent deletes the agents list message', async () => {
   const telegram = fakeTelegram()
   const deleted = []
   const edited = []
-  telegram.deleteMessage = async (chatId, messageId) => { deleted.push({ chatId, messageId }) }
-  telegram.editMessageReplyMarkup = async (chatId, messageId) => { edited.push({ chatId, messageId }) }
-  const rest = runtimeRest({ async setSessionMode(id, mode) { return { id, mode } } })
+  telegram.deleteMessage = async (chatId, messageId) => {
+    deleted.push({ chatId, messageId })
+  }
+  telegram.editMessageReplyMarkup = async (chatId, messageId) => {
+    edited.push({ chatId, messageId })
+  }
+  const rest = runtimeRest({
+    async setSessionMode(id, mode) {
+      return { id, mode }
+    },
+  })
   const storage = { get: () => JSON.stringify({ projectId: 'p', sessionId: 's1' }), set() {} }
-  const r = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 }, storage })
+  const r = createRuntime({
+    telegram,
+    rest,
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+  })
   r.start()
-  telegram._push({ update_id: 1, callback_query: { id: 'cb1', from: { id: 1 }, message: { message_id: 60, chat: { id: 7 } }, data: 'agent:planner' } })
+  telegram._push({
+    update_id: 1,
+    callback_query: { id: 'cb1', from: { id: 1 }, message: { message_id: 60, chat: { id: 7 } }, data: 'agent:planner' },
+  })
   const ok = await until(() => deleted.length > 0)
   r.stop()
   assert.ok(ok, 'the list message is deleted')
@@ -3096,7 +4135,15 @@ test('runtime: choosing an agent deletes the agents list message', async () => {
 
 test('TelegramClient.deleteMessage calls deleteMessage', async () => {
   const calls = []
-  const fetchImpl = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { status: 200, async json() { return { ok: true, result: true } } } }
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) })
+    return {
+      status: 200,
+      async json() {
+        return { ok: true, result: true }
+      },
+    }
+  }
   await new TelegramClient({ token: '1:a', fetchImpl }).deleteMessage(7, 60)
   assert.ok(calls[0].url.endsWith('/deleteMessage'))
   assert.deepEqual(calls[0].body, { chat_id: 7, message_id: 60 })
@@ -3106,15 +4153,39 @@ test('runtime: a click in the projects, sessions or agents list deletes the list
   for (const data of ['proj:p1', 'new_proj', 'sess:s1', 'new_sess', 'reset', 'agent:builder', 'night:toggle']) {
     const telegram = fakeTelegram()
     const deleted = []
-    telegram.deleteMessage = async (chatId, messageId) => { deleted.push(messageId) }
+    telegram.deleteMessage = async (chatId, messageId) => {
+      deleted.push(messageId)
+    }
     telegram.editMessageReplyMarkup = async () => {}
     const rest = runtimeRest({
-      async listProjects() { return [] }, async listSessions() { return [] },
-      async setSessionMode(id, mode) { return { id, mode } }, async getSessionDetail() { return { session: {} } }, async setNightMode() { return {} },
+      async listProjects() {
+        return []
+      },
+      async listSessions() {
+        return []
+      },
+      async setSessionMode(id, mode) {
+        return { id, mode }
+      },
+      async getSessionDetail() {
+        return { session: {} }
+      },
+      async setNightMode() {
+        return {}
+      },
     })
-    const r = createRuntime({ telegram, rest, subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 } })
+    const r = createRuntime({
+      telegram,
+      rest,
+      subscribe: fakeSubscribe().subscribe,
+      logger: noopLogger,
+      auth: { userId: 1 },
+    })
     r.start()
-    telegram._push({ update_id: 1, callback_query: { id: 'cb', from: { id: 1 }, message: { message_id: 70, chat: { id: 7 } }, data } })
+    telegram._push({
+      update_id: 1,
+      callback_query: { id: 'cb', from: { id: 1 }, message: { message_id: 70, chat: { id: 7 } }, data },
+    })
     const ok = await until(() => deleted.length > 0)
     r.stop()
     assert.ok(ok, `${data} deletes the list`)
@@ -3125,11 +4196,29 @@ test('runtime: answering a confirmation keeps the message and only removes its b
   const telegram = fakeTelegram()
   const deleted = []
   const edited = []
-  telegram.deleteMessage = async (c, m) => { deleted.push(m) }
-  telegram.editMessageReplyMarkup = async (c, m) => { edited.push(m) }
-  const r = createRuntime({ telegram, rest: runtimeRest(), subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 } })
+  telegram.deleteMessage = async (c, m) => {
+    deleted.push(m)
+  }
+  telegram.editMessageReplyMarkup = async (c, m) => {
+    edited.push(m)
+  }
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest(),
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+  })
   r.start()
-  telegram._push({ update_id: 1, callback_query: { id: 'cb', from: { id: 1 }, message: { message_id: 71, chat: { id: 7 } }, data: 'path_confirm:c1:allow' } })
+  telegram._push({
+    update_id: 1,
+    callback_query: {
+      id: 'cb',
+      from: { id: 1 },
+      message: { message_id: 71, chat: { id: 7 } },
+      data: 'path_confirm:c1:allow',
+    },
+  })
   const ok = await until(() => edited.length > 0)
   r.stop()
   assert.ok(ok)
@@ -3139,9 +4228,15 @@ test('runtime: answering a confirmation keeps the message and only removes its b
 test('the sessions list names its project (the projects list is deleted)', async () => {
   const telegram = fakeTelegram()
   const rest = {
-    async getLocale() { return 'fr' },
-    async listProjects() { return [{ id: 'p1', name: 'OpenFox' }] },
-    async listSessions() { return [{ id: 's1', title: 'S1' }] },
+    async getLocale() {
+      return 'fr'
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'OpenFox' }]
+    },
+    async listSessions() {
+      return [{ id: 's1', title: 'S1' }]
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleCallback('proj:p1')
@@ -3151,7 +4246,20 @@ test('the sessions list names its project (the projects list is deleted)', async
 test('a long command folds into an expandable quote in the progress message', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   const ev = registered[0].onEvent
@@ -3160,7 +4268,10 @@ test('a long command folds into an expandable quote in the progress message', as
   await sleep(5)
   const first = telegram.sent.at(-1)
   assert.equal(first.extra?.parse_mode, 'HTML')
-  assert.equal(first.text, `⏳ run_command\n<blockquote expandable>${long.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</blockquote>`)
+  assert.equal(
+    first.text,
+    `⏳ run_command\n<blockquote expandable>${long.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</blockquote>`,
+  )
   ev({ type: 'chat.tool_call', payload: { callId: 'c2', tool: 'run_command', args: { command: 'ls <dir>' } } })
   await sleep(5)
   assert.ok(telegram.edits.at(-1).text.endsWith('\n⏳ run_command · ls &lt;dir&gt;'), telegram.edits.at(-1).text)
@@ -3177,10 +4288,26 @@ test('the progress message falls back to plain text when Telegram rejects the HT
     return base(chatId, text, extra)
   }
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
-  registered[0].onEvent({ type: 'chat.tool_call', payload: { callId: 'c1', tool: 'run_command', args: { command: 'ls <dir>' } } })
+  registered[0].onEvent({
+    type: 'chat.tool_call',
+    payload: { callId: 'c1', tool: 'run_command', args: { command: 'ls <dir>' } },
+  })
   await sleep(5)
   assert.equal(telegram.sent.at(-1).text, '⏳ run_command · ls <dir>')
   registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'm', reason: 'complete' } })
@@ -3190,10 +4317,27 @@ test('the progress message falls back to plain text when Telegram rejects the HT
 test('a very long command is cut in the progress message', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
-  for (let i = 0; i < 15; i++) registered[0].onEvent({ type: 'chat.tool_call', payload: { callId: `c${i}`, tool: 'run_command', args: { command: 'x'.repeat(3000) } } })
+  for (let i = 0; i < 15; i++)
+    registered[0].onEvent({
+      type: 'chat.tool_call',
+      payload: { callId: `c${i}`, tool: 'run_command', args: { command: 'x'.repeat(3000) } },
+    })
   await sleep(20)
   const last = telegram.edits.at(-1)?.text ?? telegram.sent.at(-1).text
   assert.ok(last.replace(/<[^>]+>/g, '').length <= 4000, `visible length ${last.length}`)
@@ -3206,9 +4350,17 @@ test('runtime: status and agents answer during a turn, start still waits', async
   let detailCalls = 0
   let agentCalls = 0
   const rest = runtimeRest({
-    async getSessionDetail() { detailCalls++; return { session: { mode: 'builder' } } },
-    async listAgents() { agentCalls++; return [{ id: 'builder', name: 'Builder' }] },
-    async listProjects() { return [] },
+    async getSessionDetail() {
+      detailCalls++
+      return { session: { mode: 'builder' } }
+    },
+    async listAgents() {
+      agentCalls++
+      return [{ id: 'builder', name: 'Builder' }]
+    },
+    async listProjects() {
+      return []
+    },
   })
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest, subscribe, logger: noopLogger, auth: { userId: 1 } })
@@ -3230,8 +4382,18 @@ test('a long message in the history keeps its end, marked as cut', async () => {
   const telegram = fakeTelegram()
   const long = `DÉBUT ${'x'.repeat(1000)} FIN`
   const rest = {
-    async getLocale() { return 'fr' },
-    async getSessionDetail() { return { session: {}, messages: [{ role: 'user', content: 'court' }, { role: 'assistant', content: long }] } },
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return {
+        session: {},
+        messages: [
+          { role: 'user', content: 'court' },
+          { role: 'assistant', content: long },
+        ],
+      }
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText('/continue s1')
@@ -3255,8 +4417,22 @@ test('the characters kept per history message are a plugin setting', async () =>
   assert.ok(field.label.fr && field.label.en && field.description.fr && field.description.en)
 
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { return { session: {}, messages: [{ role: 'assistant', content: 'abcdefghij' }] } } }
-  const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe, historyChars: 4 })
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { session: {}, messages: [{ role: 'assistant', content: 'abcdefghij' }] }
+    },
+  }
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest,
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+    historyChars: 4,
+  })
   conv.state.sessionId = 's1'
   await conv.showSessionActive('S1')
   assert.ok(telegram.sent.at(-1).text.includes('🤖 Agent : …ghij'), telegram.sent.at(-1).text)
@@ -3265,8 +4441,23 @@ test('the characters kept per history message are a plugin setting', async () =>
 test('history settings and the authorized ID are read live, without a restart', async () => {
   let chars = 4
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { return { session: {}, messages: [{ role: 'assistant', content: 'abcdefghij' }] } } }
-  const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe, historyChars: () => chars, historyCount: () => 6 })
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { session: {}, messages: [{ role: 'assistant', content: 'abcdefghij' }] }
+    },
+  }
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest,
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+    historyChars: () => chars,
+    historyCount: () => 6,
+  })
   conv.state.sessionId = 's1'
   await conv.showSessionActive('S1')
   assert.ok(telegram.sent.at(-1).text.includes('🤖 Agent : …ghij'))
@@ -3299,7 +4490,9 @@ function fakeRegistry(settings = {}) {
     registerSettings: (s) => r.settingsCalls.push(s),
     registerUiAction: (a) => r.actions.push(a),
     registerUiPanel: (p) => r.panels.push(p),
-    registerRpc: (m, h) => { r.rpcs[m] = h },
+    registerRpc: (m, h) => {
+      r.rpcs[m] = h
+    },
   }
   return r
 }
@@ -3331,23 +4524,45 @@ test('statusPanelContent: bot, connection, authorized ID and conversations', () 
     chats: [{ chatId: 7, project: 'OpenFox', session: 'Plugin Telegram', mode: 'builder', running: true }],
   })
   const text = flatText(nodes)
-  for (const s of ['@mon_bot', '123456789', 'Connecté', 'OpenFox', 'Plugin Telegram', 'builder', 'Au travail']) assert.ok(text.includes(s), s)
+  for (const s of ['@mon_bot', '123456789', 'Connecté', 'OpenFox', 'Plugin Telegram', 'builder', 'Au travail'])
+    assert.ok(text.includes(s), s)
   assert.ok(!text.includes('callout'), 'no warning when all is fine')
 })
 
 test('statusPanelContent: warnings for a missing ID, a conflict, a polling error, no conversation', () => {
-  assert.match(flatText(statusPanelContent({ tokenSet: true, authorizedUserId: null, connection: 'ok', chats: [] })), /ne répond à personne/)
-  assert.match(flatText(statusPanelContent({ tokenSet: true, authorizedUserId: 1, connection: 'conflict', chats: [] })), /autre programme/)
-  const err = flatText(statusPanelContent({ tokenSet: true, authorizedUserId: 1, connection: 'error', lastError: 'ETIMEDOUT', chats: [] }))
+  assert.match(
+    flatText(statusPanelContent({ tokenSet: true, authorizedUserId: null, connection: 'ok', chats: [] })),
+    /ne répond à personne/,
+  )
+  assert.match(
+    flatText(statusPanelContent({ tokenSet: true, authorizedUserId: 1, connection: 'conflict', chats: [] })),
+    /autre programme/,
+  )
+  const err = flatText(
+    statusPanelContent({ tokenSet: true, authorizedUserId: 1, connection: 'error', lastError: 'ETIMEDOUT', chats: [] }),
+  )
   assert.match(err, /ETIMEDOUT/)
-  assert.match(flatText(statusPanelContent({ tokenSet: true, authorizedUserId: 1, connection: 'ok', chats: [] })), /Aucune conversation/)
+  assert.match(
+    flatText(statusPanelContent({ tokenSet: true, authorizedUserId: 1, connection: 'ok', chats: [] })),
+    /Aucune conversation/,
+  )
 })
 
 test('runtime.status reports the connection and each chat session', async () => {
   const telegram = fakeTelegram()
   telegram.getMe = async () => ({ username: 'mon_bot' })
-  const storage = { get: (k) => (k === 'chat:7' ? JSON.stringify({ projectId: 'p1', sessionId: 's1' }) : undefined), set() {} }
-  const r = createRuntime({ telegram, rest: runtimeRest(), subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 }, storage })
+  const storage = {
+    get: (k) => (k === 'chat:7' ? JSON.stringify({ projectId: 'p1', sessionId: 's1' }) : undefined),
+    set() {},
+  }
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest(),
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+  })
   assert.equal(r.status().connection, 'starting')
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: '/status' } })
@@ -3356,7 +4571,10 @@ test('runtime.status reports the connection and each chat session', async () => 
   r.stop()
   assert.ok(ok, JSON.stringify(s))
   assert.equal(s.bot, 'mon_bot')
-  assert.deepEqual(s.chats.find((c) => c.chatId === 7), { chatId: 7, projectId: 'p1', sessionId: 's1', running: false })
+  assert.deepEqual(
+    s.chats.find((c) => c.chatId === 7),
+    { chatId: 7, projectId: 'p1', sessionId: 's1', running: false },
+  )
 })
 
 test('package.json: Telegram icon and the ui and rpc capabilities', async () => {
@@ -3370,8 +4588,18 @@ test('runtime.status: connected as soon as the bot answers, and the saved chat s
   const telegram = fakeTelegram()
   telegram.getMe = async () => ({ username: 'mon_bot' })
   telegram.getUpdates = () => new Promise(() => {}) // a long poll that has not returned yet
-  const storage = { get: (k) => (k === 'chat:1' ? JSON.stringify({ projectId: 'p1', sessionId: 's1' }) : undefined), set() {} }
-  const r = createRuntime({ telegram, rest: runtimeRest(), subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 }, storage })
+  const storage = {
+    get: (k) => (k === 'chat:1' ? JSON.stringify({ projectId: 'p1', sessionId: 's1' }) : undefined),
+    set() {},
+  }
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest(),
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+  })
   r.start()
   const ok = await until(() => r.status().connection === 'ok')
   const s = r.status()
@@ -3390,9 +4618,20 @@ test('resolveBaseUrl: setting, then --port, then OPENFOX_PORT, then config.json,
   assert.equal(resolveBaseUrl(base), 'http://127.0.0.1:10369')
   assert.equal(resolveBaseUrl({ ...base, configPort: 10370 }), 'http://127.0.0.1:10370')
   assert.equal(resolveBaseUrl({ ...base, configPort: 10370, env: { OPENFOX_PORT: '10400' } }), 'http://127.0.0.1:10400')
-  assert.equal(resolveBaseUrl({ ...base, configPort: 10370, env: { OPENFOX_PORT: '10400' }, argv: ['node', 'cli.js', '--port', '10369', '--no-browser'] }), 'http://127.0.0.1:10369')
+  assert.equal(
+    resolveBaseUrl({
+      ...base,
+      configPort: 10370,
+      env: { OPENFOX_PORT: '10400' },
+      argv: ['node', 'cli.js', '--port', '10369', '--no-browser'],
+    }),
+    'http://127.0.0.1:10369',
+  )
   assert.equal(resolveBaseUrl({ ...base, argv: ['node', 'cli.js', '--port=10371'] }), 'http://127.0.0.1:10371')
-  assert.equal(resolveBaseUrl({ ...base, argv: ['node', 'cli.js', '--port', '10369'], override: 'http://192.168.1.5:10369/' }), 'http://192.168.1.5:10369')
+  assert.equal(
+    resolveBaseUrl({ ...base, argv: ['node', 'cli.js', '--port', '10369'], override: 'http://192.168.1.5:10369/' }),
+    'http://192.168.1.5:10369',
+  )
 })
 
 test('register: an OpenFox URL setting, optional', () => {
@@ -3416,10 +4655,18 @@ function fakeWebSocketClass() {
       this.sent = []
       sockets.push(this)
     }
-    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn) }
-    send(data) { this.sent.push(JSON.parse(data)) }
-    close() { this._emit('close', {}) }
-    _emit(type, ev) { for (const fn of this.listeners[type] ?? []) fn(ev) }
+    addEventListener(type, fn) {
+      ;(this.listeners[type] ??= []).push(fn)
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data))
+    }
+    close() {
+      this._emit('close', {})
+    }
+    _emit(type, ev) {
+      for (const fn of this.listeners[type] ?? []) fn(ev)
+    }
   }
   return { FakeWS, sockets }
 }
@@ -3435,7 +4682,8 @@ test('createWsSubscribe forwards agent questions (chat.ask_user) but never reaso
     const ws = sockets[0]
     ws._emit('open', {})
     assert.deepEqual(ws.sent[0], { id: 'load', type: 'session.load', payload: { sessionId: 's1' } })
-    for (const type of ['chat.ask_user', 'chat.done']) ws._emit('message', { data: JSON.stringify({ type, payload: {} }) })
+    for (const type of ['chat.ask_user', 'chat.done'])
+      ws._emit('message', { data: JSON.stringify({ type, payload: {} }) })
     assert.deepEqual(got, ['chat.ask_user', 'chat.done'])
   } finally {
     globalThis.WebSocket = original
@@ -3463,22 +4711,44 @@ test('FileChanges counts the lines written and replaced by successful edits only
     { path: 'README.md', added: 3, removed: 0 },
   ])
   const html = c.summaryHtml('fr')
-  assert.equal(html, '📝 2 fichiers modifiés (+8 −3)\n<blockquote expandable>src/a.ts  +5 −3\nREADME.md  +3 −0</blockquote>')
+  assert.equal(
+    html,
+    '📝 2 fichiers modifiés (+8 −3)\n<blockquote expandable>src/a.ts  +5 −3\nREADME.md  +3 −0</blockquote>',
+  )
   assert.equal(new FileChanges().summaryHtml('fr'), null)
   const one = new FileChanges()
   one.onToolCall('a', 'write_file', { path: 'a<b>.md', content: 'x' })
   one.onToolResult('a', true)
-  assert.equal(one.summaryHtml('en'), '📝 1 file changed (+1 −0)\n<blockquote expandable>a&lt;b&gt;.md  +1 −0</blockquote>')
+  assert.equal(
+    one.summaryHtml('en'),
+    '📝 1 file changed (+1 −0)\n<blockquote expandable>a&lt;b&gt;.md  +1 −0</blockquote>',
+  )
 })
 
 test('a turn that changed files ends with their summary, after the answer', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   const ev = registered[0].onEvent
-  ev({ type: 'chat.tool_call', payload: { callId: 'c1', tool: 'edit_file', args: { path: 'a.ts', old_string: 'a', new_string: 'b\nc' } } })
+  ev({
+    type: 'chat.tool_call',
+    payload: { callId: 'c1', tool: 'edit_file', args: { path: 'a.ts', old_string: 'a', new_string: 'b\nc' } },
+  })
   ev({ type: 'chat.tool_result', payload: { callId: 'c1', result: { success: true } } })
   ev({ type: 'chat.delta', payload: { messageId: 'm', content: 'Fait.' } })
   ev({ type: 'chat.done', payload: { messageId: 'm', reason: 'complete' } })
@@ -3498,8 +4768,20 @@ test('a turn that changed files ends with their summary, after the answer', asyn
 test('a very long answer is sent as a markdown file with a short caption', async () => {
   const telegram = fakeTelegram()
   const docs = []
-  telegram.sendDocument = async (chatId, filename, content, caption) => { docs.push({ filename, content, caption }) }
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  telegram.sendDocument = async (chatId, filename, content, caption) => {
+    docs.push({ filename, content, caption })
+  }
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv._ensureLocale()
   const long = '# Titre\n\n' + 'Une phrase assez longue. '.repeat(400)
   await conv.sendFormatted(long)
@@ -3514,15 +4796,35 @@ test('a very long answer is sent as a markdown file with a short caption', async
 
 test('a long answer falls back to messages when the file cannot be sent', async () => {
   const telegram = fakeTelegram()
-  telegram.sendDocument = async () => { throw new Error('Telegram 400') }
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  telegram.sendDocument = async () => {
+    throw new Error('Telegram 400')
+  }
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.sendFormatted('x'.repeat(8000))
   assert.ok(telegram.sent.length >= 2)
 })
 
 test('TelegramClient.sendDocument uploads the text as a file', async () => {
   const calls = []
-  const fetchImpl = async (url, init) => { calls.push({ url, init }); return { status: 200, async json() { return { ok: true, result: { message_id: 9 } } } } }
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init })
+    return {
+      status: 200,
+      async json() {
+        return { ok: true, result: { message_id: 9 } }
+      },
+    }
+  }
   const tg = new TelegramClient({ token: '1:a', fetchImpl })
   await tg.sendDocument(7, 'reponse.md', '# Bonjour', 'légende')
   assert.ok(calls[0].url.endsWith('/sendDocument'))
@@ -3545,7 +4847,9 @@ function multiSubscribe() {
     const sub = { sessionId, onEvent, onClose: opts.onClose, open: true }
     subs.push(sub)
     opts.onOpen?.()
-    return () => { sub.open = false }
+    return () => {
+      sub.open = false
+    }
   }
   const open = () => subs.filter((s) => s.open)
   return { subscribe, subs, open }
@@ -3556,7 +4860,15 @@ function followConv({ follow = true, rest = {}, telegram = progressTelegram() } 
   const conv = new Conversation({
     chatId: 1,
     telegram,
-    rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} }, ...rest },
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+      ...rest,
+    },
     logger: noopLogger,
     subscribe: ms.subscribe,
     follow: typeof follow === 'function' ? follow : () => follow,
@@ -3579,7 +4891,10 @@ test('follow: a turn started from OpenFox sends its answer and changed files to 
   ev({ type: 'chat.done', payload: { messageId: 'web1', reason: 'complete' } })
   await sleep(10)
   const texts = telegram.sent.map((m) => m.text)
-  assert.ok(texts.some((t) => t.includes('💻') && t.includes('Terminé depuis le web.')), JSON.stringify(texts))
+  assert.ok(
+    texts.some((t) => t.includes('💻') && t.includes('Terminé depuis le web.')),
+    JSON.stringify(texts),
+  )
   assert.ok(texts.some((t) => t.startsWith('📝 1 fichier modifié (+2 −0)')))
 })
 
@@ -3596,7 +4911,13 @@ test('follow: off by default, toggled live, closed when turned off', () => {
   on = false
   conv.syncWatcher()
   assert.equal(open().length, 0)
-  const plain = new Conversation({ chatId: 1, telegram: fakeTelegram(), rest: {}, logger: noopLogger, subscribe: multiSubscribe().subscribe })
+  const plain = new Conversation({
+    chatId: 1,
+    telegram: fakeTelegram(),
+    rest: {},
+    logger: noopLogger,
+    subscribe: multiSubscribe().subscribe,
+  })
   plain.state.sessionId = 's1'
   plain.syncWatcher()
   assert.equal(plain._watcher, null, 'follow is off without the setting')
@@ -3607,15 +4928,29 @@ test('follow: a permission request and a question from an OpenFox turn can be an
   const answers = []
   const { conv, telegram, open } = followConv({
     rest: {
-      async confirmPath(sessionId, callId, approved, always) { confirms.push({ sessionId, callId, approved, always }); return { success: true } },
-      async answerQuestion(sessionId, callId, answer) { answers.push({ sessionId, callId, answer }); return {} },
+      async confirmPath(sessionId, callId, approved, always) {
+        confirms.push({ sessionId, callId, approved, always })
+        return { success: true }
+      },
+      async answerQuestion(sessionId, callId, answer) {
+        answers.push({ sessionId, callId, answer })
+        return {}
+      },
     },
   })
   conv.syncWatcher()
   const ev = open()[0].onEvent
-  ev({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/etc'], reason: 'outside_workdir' } })
+  ev({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p1', tool: 'run_command', paths: ['/etc'], reason: 'outside_workdir' },
+  })
   await sleep(5)
-  assert.ok(telegram.sent.at(-1).extra?.reply_markup?.inline_keyboard.flat().some((b) => b.callback_data === 'path_confirm:p1:allow'))
+  assert.ok(
+    telegram.sent
+      .at(-1)
+      .extra?.reply_markup?.inline_keyboard.flat()
+      .some((b) => b.callback_data === 'path_confirm:p1:allow'),
+  )
   await conv.handleCallback('path_confirm:p1:allow')
   assert.equal(confirms[0]?.sessionId, 's1')
   ev({ type: 'chat.ask_user', payload: { callId: 'q1', question: 'Quel nom ?', type: 'text' } })
@@ -3632,7 +4967,8 @@ test('follow: a turn started from Telegram is not sent twice', async () => {
   await sleep(5)
   const [watcher, turnSub] = open()
   assert.ok(turnSub, 'the turn has its own subscription')
-  for (const sub of [watcher, turnSub]) sub.onEvent({ type: 'chat.delta', payload: { messageId: 'tg1', content: 'Bonjour !' } })
+  for (const sub of [watcher, turnSub])
+    sub.onEvent({ type: 'chat.delta', payload: { messageId: 'tg1', content: 'Bonjour !' } })
   turnSub.onEvent({ type: 'chat.done', payload: { messageId: 'tg1', reason: 'complete' } })
   await turn
   // The watcher's socket delivers the same end after the turn is over.
@@ -3646,7 +4982,10 @@ test('follow: the watcher moves with the active session and reconnects after a d
   conv.syncWatcher()
   conv.state.sessionId = 's2'
   conv.syncWatcher()
-  assert.deepEqual(open().map((s) => s.sessionId), ['s2'])
+  assert.deepEqual(
+    open().map((s) => s.sessionId),
+    ['s2'],
+  )
   subs.at(-1).onClose?.()
   conv.syncWatcher()
   assert.equal(open().filter((s) => s.sessionId === 's2').length, 1)
@@ -3668,8 +5007,19 @@ test('follow: the setting is registered, off by default', () => {
 test('runtime: with follow on, the saved session is watched from the start', async () => {
   const telegram = fakeTelegram()
   const ms = multiSubscribe()
-  const storage = { get: (k) => (k === 'chat:1' ? JSON.stringify({ projectId: 'p', sessionId: 's1' }) : undefined), set() {} }
-  const r = createRuntime({ telegram, rest: runtimeRest(), subscribe: ms.subscribe, logger: noopLogger, auth: { userId: 1 }, storage, follow: () => true })
+  const storage = {
+    get: (k) => (k === 'chat:1' ? JSON.stringify({ projectId: 'p', sessionId: 's1' }) : undefined),
+    set() {},
+  }
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest(),
+    subscribe: ms.subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+    storage,
+    follow: () => true,
+  })
   r.start()
   const ok = await until(() => ms.open().some((s) => s.sessionId === 's1'))
   r.stop()
@@ -3681,7 +5031,10 @@ test('follow: path confirmation buttons are removed when the OpenFox turn ends',
   const { conv, telegram, open } = followConv()
   conv.syncWatcher()
   const ev = open()[0].onEvent
-  ev({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/etc'], reason: 'outside_workdir' } })
+  ev({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p1', tool: 'run_command', paths: ['/etc'], reason: 'outside_workdir' },
+  })
   await new Promise((r) => setImmediate(r))
   ev({ type: 'chat.delta', payload: { messageId: 'w1', content: 'Fait.' } })
   ev({ type: 'chat.done', payload: { messageId: 'w1', reason: 'complete' } })
@@ -3694,7 +5047,14 @@ test('follow: path confirmation buttons are removed when the OpenFox turn ends',
 
 test('follow: a message sent while an OpenFox turn runs is queued, and both answers come through the watcher', async () => {
   const sent = []
-  const { conv, telegram, open } = followConv({ rest: { async sendMessage(sessionId, content) { sent.push(content); return {} } } })
+  const { conv, telegram, open } = followConv({
+    rest: {
+      async sendMessage(sessionId, content) {
+        sent.push(content)
+        return {}
+      },
+    },
+  })
   conv.syncWatcher()
   const watcher = open()[0]
   watcher.onEvent({ type: 'chat.delta', payload: { messageId: 'web1', content: 'Réponse web' } })
@@ -3719,9 +5079,31 @@ test('two questions in a row: each button answers its own question', async () =>
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   const ev = registered[0].onEvent
-  ev({ type: 'chat.ask_user', payload: { callId: 'qa', question: 'Langage ?', type: 'choice', options: [{ value: 'ts', label: 'TS' }, { value: 'py', label: 'Python' }] } })
+  ev({
+    type: 'chat.ask_user',
+    payload: {
+      callId: 'qa',
+      question: 'Langage ?',
+      type: 'choice',
+      options: [
+        { value: 'ts', label: 'TS' },
+        { value: 'py', label: 'Python' },
+      ],
+    },
+  })
   const first = telegram.sent.at(-1).extra.reply_markup.inline_keyboard.flat()
-  ev({ type: 'chat.ask_user', payload: { callId: 'qb', question: 'Base ?', type: 'choice', options: [{ value: 'pg', label: 'Postgres' }, { value: 'sqlite', label: 'SQLite' }] } })
+  ev({
+    type: 'chat.ask_user',
+    payload: {
+      callId: 'qb',
+      question: 'Base ?',
+      type: 'choice',
+      options: [
+        { value: 'pg', label: 'Postgres' },
+        { value: 'sqlite', label: 'SQLite' },
+      ],
+    },
+  })
   const second = telegram.sent.at(-1).extra.reply_markup.inline_keyboard.flat()
   for (const b of [...first, ...second]) assert.ok(Buffer.byteLength(b.callback_data) <= 64, b.callback_data)
   await conv.handleCallback(first[1].callback_data)
@@ -3744,7 +5126,13 @@ test('a typed message answers the last question asked', async () => {
   registered[0].onEvent({ type: 'chat.ask_user', payload: { callId: 'q2', question: 'B ?', type: 'text' } })
   await conv.handleText('réponse B')
   await conv.handleText('réponse A')
-  assert.deepEqual(answers.map((a) => [a.callId, a.answer]), [['q2', 'réponse B'], ['q1', 'réponse A']])
+  assert.deepEqual(
+    answers.map((a) => [a.callId, a.answer]),
+    [
+      ['q2', 'réponse B'],
+      ['q1', 'réponse A'],
+    ],
+  )
   conv.stopTurn()
   await turn
 })
@@ -3756,7 +5144,20 @@ test('a turn whose end arrives while subscribing finishes cleanly', async () => 
     onEvent({ type: 'chat.done', payload: { messageId: 'm', reason: 'complete' } })
     return () => {}
   }
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   await conv.runTurn('s1', 'go')
   await sleep(5)
   assert.ok(telegram.sent.some((m) => m.text === 'déjà fini'))
@@ -3764,7 +5165,14 @@ test('a turn whose end arrives while subscribing finishes cleanly', async () => 
 
 test('/status says the session could not be read when OpenFox fails', async () => {
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { throw new Error('OpenFox 500: boom') } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      throw new Error('OpenFox 500: boom')
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's1'
   await conv.handleText('/status')
@@ -3802,7 +5210,20 @@ const ended = (messageId) => ({ type: 'chat.message_updated', payload: { message
 test('the agent messages of a turn are all sent, in order, each once', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   const ev = registered[0].onEvent
@@ -3826,7 +5247,20 @@ test('the agent messages of a turn are all sent, in order, each once', async () 
 test('the last message is sent on chat.done even without its end event', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   registered[0].onEvent({ type: 'chat.delta', payload: { messageId: 'm1', content: 'Réponse.' } })
@@ -3838,7 +5272,20 @@ test('the last message is sent on chat.done even without its end event', async (
 test('tools after an agent message go into a new progress message', async () => {
   const telegram = progressTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   const ev = registered[0].onEvent
@@ -3855,7 +5302,10 @@ test('tools after an agent message go into a new progress message', async () => 
   const b = texts.findIndex((t) => t.includes('b.ts'))
   assert.ok(a >= 0 && b > texts.indexOf('Étape 1 faite.'), JSON.stringify(texts))
   assert.ok(!texts[b].includes('a.ts'), 'the new progress message only holds the new steps')
-  assert.ok(!telegram.edits.some((e) => e.text.includes('b.ts') && e.text.includes('a.ts')), 'the first progress message is not edited with later steps')
+  assert.ok(
+    !telegram.edits.some((e) => e.text.includes('b.ts') && e.text.includes('a.ts')),
+    'the first progress message is not edited with later steps',
+  )
 })
 
 test('createWsSubscribe forwards the end of each agent message', () => {
@@ -3865,7 +5315,12 @@ test('createWsSubscribe forwards the end of each agent message', () => {
   try {
     const got = []
     createWsSubscribe('http://127.0.0.1:10369', noopLogger)('s1', (m) => got.push(m.type))
-    sockets[0]._emit('message', { data: JSON.stringify({ type: 'chat.message_updated', payload: { messageId: 'm', updates: { isStreaming: false } } }) })
+    sockets[0]._emit('message', {
+      data: JSON.stringify({
+        type: 'chat.message_updated',
+        payload: { messageId: 'm', updates: { isStreaming: false } },
+      }),
+    })
     assert.deepEqual(got, ['chat.message_updated'])
   } finally {
     globalThis.WebSocket = original
@@ -3898,13 +5353,22 @@ test('follow: every agent message of an OpenFox turn is sent, the header only on
 function numberedTelegram() {
   const t = progressTelegram()
   t.deleted = []
-  t.deleteMessage = async (chatId, messageId) => { t.deleted.push(messageId) }
+  t.deleteMessage = async (chatId, messageId) => {
+    t.deleted.push(messageId)
+  }
   return t
 }
 
 test('the "📂 Projets" message is deleted right away, its keys stay', async () => {
   const telegram = numberedTelegram()
-  const rest = { async getLocale() { return 'fr' }, async listProjects() { return [{ id: 'p1', name: 'P1' }] } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'P1' }]
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText(KEYS.start)
   const i = telegram.sent.findIndex((m) => m.text === '📂 Projets')
@@ -3914,7 +5378,17 @@ test('the "📂 Projets" message is deleted right away, its keys stay', async ()
 
 test('choosing a project deletes the project list', async () => {
   const telegram = numberedTelegram()
-  const rest = { async getLocale() { return 'fr' }, async listProjects() { return [{ id: 'p1', name: 'P1' }] }, async listSessions() { return [] } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'P1' }]
+    },
+    async listSessions() {
+      return []
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText(KEYS.start)
   const listId = 100 + telegram.sent.findIndex((m) => m.text === 'Choisissez un projet :')
@@ -3924,7 +5398,14 @@ test('choosing a project deletes the project list', async () => {
 
 test('a new start deletes the project list a previous start left in the chat', async () => {
   const telegram = numberedTelegram()
-  const rest = { async getLocale() { return 'fr' }, async listProjects() { return [{ id: 'p1', name: 'P1' }] } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async listProjects() {
+      return [{ id: 'p1', name: 'P1' }]
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   await conv.handleText(KEYS.start)
   const oldList = 100 + telegram.sent.findIndex((m) => m.text === 'Choisissez un projet :')
@@ -3934,7 +5415,14 @@ test('a new start deletes the project list a previous start left in the chat', a
 
 test('the history starts on its own line after "📜 Historique :"', async () => {
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { return { session: {}, messages: [{ role: 'user', content: 'bonjour' }] } } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { session: {}, messages: [{ role: 'user', content: 'bonjour' }] }
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's1'
   await conv.showSessionActive('S1')
@@ -3948,31 +5436,78 @@ test('the history starts on its own line after "📜 Historique :"', async () =>
 test('the "/" menu is set at start, in French and in English, with the commands without a key too', async () => {
   const telegram = fakeTelegram()
   const calls = []
-  telegram.setMyCommands = async (commands, opts = {}) => { calls.push({ commands, lang: opts.languageCode ?? null }) }
-  const r = createRuntime({ telegram, rest: runtimeRest(), subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 1 } })
+  telegram.setMyCommands = async (commands, opts = {}) => {
+    calls.push({ commands, lang: opts.languageCode ?? null })
+  }
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest(),
+    subscribe: fakeSubscribe().subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+  })
   r.start()
   await sleep(20)
   r.stop()
   assert.ok(!calls.some((c) => c.commands.length === 0), 'never cleared')
   const fr = calls.find((c) => c.lang === null)
   const en = calls.find((c) => c.lang === 'en')
-  const names = ['start', 'stop', 'agents', 'status', 'model', 'criteria', 'sessions', 'new', 'new_session', 'branch', 'commit', 'push']
-  assert.deepEqual(fr.commands.map((c) => c.command), names)
-  assert.deepEqual(en.commands.map((c) => c.command), names)
+  const names = [
+    'start',
+    'stop',
+    'agents',
+    'status',
+    'model',
+    'criteria',
+    'sessions',
+    'new',
+    'new_session',
+    'branch',
+    'commit',
+    'push',
+  ]
+  assert.deepEqual(
+    fr.commands.map((c) => c.command),
+    names,
+  )
+  assert.deepEqual(
+    en.commands.map((c) => c.command),
+    names,
+  )
   for (const c of [...fr.commands, ...en.commands]) assert.match(c.command, /^[a-z0-9_]{1,32}$/)
   assert.notEqual(fr.commands[0].description, en.commands[0].description)
 })
 
 test('/new without a name asks for it', async () => {
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText('/new')
   assert.equal(conv.state.stage, 'new_project_name')
   assert.equal(telegram.sent.at(-1).text, 'Envoyez le nom du nouveau projet.')
 })
 
 test('/continue keeps the whole session id', async () => {
-  const conv = new Conversation({ chatId: 1, telegram: fakeTelegram(), rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram: fakeTelegram(),
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   await conv.handleText('/continue abc123')
   assert.equal(conv.state.sessionId, 'abc123')
 })
@@ -3981,9 +5516,16 @@ test('stop stops the active session when the agent works without a Telegram turn
   const stopped = []
   const telegram = fakeTelegram()
   const rest = {
-    async getLocale() { return 'fr' },
-    async getSessionDetail() { return { session: { isRunning: true } } },
-    async stopSession(id) { stopped.push(id); return {} },
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      return { session: { isRunning: true } }
+    },
+    async stopSession(id) {
+      stopped.push(id)
+      return {}
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's1'
@@ -4000,7 +5542,20 @@ test('a turn ending as truncated or error ends here too', async () => {
   for (const reason of ['truncated', 'error']) {
     const telegram = fakeTelegram()
     const { subscribe, registered } = fakeSubscribe()
-    const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+    const conv = new Conversation({
+      chatId: 1,
+      telegram,
+      rest: {
+        async getLocale() {
+          return 'fr'
+        },
+        async sendMessage() {
+          return {}
+        },
+      },
+      logger: noopLogger,
+      subscribe,
+    })
     const turn = conv.runTurn('s1', 'go')
     registered[0].onEvent({ type: 'chat.delta', payload: { messageId: 'm', content: 'Partiel' } })
     registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'm', reason } })
@@ -4011,14 +5566,26 @@ test('a turn ending as truncated or error ends here too', async () => {
 })
 
 test('Telegram and OpenFox requests give up after their time limit', async () => {
-  const hanging = (url, init) => new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal.reason)))
+  const hanging = (url, init) =>
+    new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal.reason)))
   const tg = new TelegramClient({ token: '1:a', fetchImpl: hanging, requestTimeoutMs: 20 })
   await assert.rejects(tg.sendMessage(1, 'x'))
   const rest = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: hanging, requestTimeoutMs: 20 })
   await assert.rejects(rest.listProjects())
   // The long poll waits longer than its own server-side timeout.
   let pollSignal
-  const tg2 = new TelegramClient({ token: '1:a', fetchImpl: async (url, init) => { pollSignal = init.signal; return { status: 200, async json() { return { ok: true, result: [] } } } } })
+  const tg2 = new TelegramClient({
+    token: '1:a',
+    fetchImpl: async (url, init) => {
+      pollSignal = init.signal
+      return {
+        status: 200,
+        async json() {
+          return { ok: true, result: [] }
+        },
+      }
+    },
+  })
   await tg2.getUpdates(undefined, 30)
   assert.ok(pollSignal, 'the long poll has a time limit too')
 })
@@ -4027,7 +5594,13 @@ test('routine activity is logged at debug level, not info', async () => {
   const infos = []
   const logger = { debug() {}, info: (m) => infos.push(String(m)), warn() {}, error() {} }
   const telegram = fakeTelegram()
-  const r = createRuntime({ telegram, rest: runtimeRest(), subscribe: fakeSubscribe().subscribe, logger, auth: { userId: 1 } })
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest(),
+    subscribe: fakeSubscribe().subscribe,
+    logger,
+    auth: { userId: 1 },
+  })
   r.start()
   await sleep(80)
   r.stop()
@@ -4041,18 +5614,38 @@ test('English: permission request, its results, the turn timeout and the history
   const telegram = fakeTelegram()
   const { subscribe, registered } = fakeSubscribe()
   const rest = {
-    async getLocale() { return 'en' },
-    async sendMessage() { return {} },
-    async confirmPath() { return {} },
-    async getSessionDetail() { return { session: {}, messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }] } },
+    async getLocale() {
+      return 'en'
+    },
+    async sendMessage() {
+      return {}
+    },
+    async confirmPath() {
+      return {}
+    },
+    async getSessionDetail() {
+      return {
+        session: {},
+        messages: [
+          { role: 'user', content: 'hi' },
+          { role: 'assistant', content: 'hello' },
+        ],
+      }
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe, timer })
   await conv._ensureLocale()
   const turn = conv.runTurn('s1', 'go')
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/etc'], reason: 'dangerous_command' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p1', tool: 'run_command', paths: ['/etc'], reason: 'dangerous_command' },
+  })
   const confirm = telegram.sent.at(-1)
   assert.match(confirm.text, /dangerous command/)
-  assert.deepEqual(confirm.extra.reply_markup.inline_keyboard.flat().map((b) => b.text), ['Allow', 'Deny', 'Allow everything'])
+  assert.deepEqual(
+    confirm.extra.reply_markup.inline_keyboard.flat().map((b) => b.text),
+    ['Allow', 'Deny', 'Allow everything'],
+  )
   await conv.handleCallback('path_confirm:p1:allow')
   assert.equal(telegram.sent.at(-1).text, '✅ Allowed.')
   conv.stopTurn()
@@ -4066,18 +5659,45 @@ test('English: permission request, its results, the turn timeout and the history
 test('English: the turn timeout message', async () => {
   const timer = fakeTimer()
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'en' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe, timer })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'en'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+    timer,
+  })
   await conv._ensureLocale()
   const turn = conv.runTurn('s1', 'go')
   timer._fireTimeout(1)
   await turn
-  assert.ok(telegram.sent.some((m) => m.text === '⚠️ The turn timed out without an answer. Try again.'), JSON.stringify(telegram.sent.map((m) => m.text)))
+  assert.ok(
+    telegram.sent.some((m) => m.text === '⚠️ The turn timed out without an answer. Try again.'),
+    JSON.stringify(telegram.sent.map((m) => m.text)),
+  )
 })
 
 test('the night mode button does not turn it on when its state cannot be read', async () => {
   const set = []
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getSessionDetail() { throw new Error('OpenFox 500') }, async setNightMode(id, v) { set.push(v) } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getSessionDetail() {
+      throw new Error('OpenFox 500')
+    },
+    async setNightMode(id, v) {
+      set.push(v)
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv.state.sessionId = 's1'
   await conv.handleCallback('night:toggle')
@@ -4089,7 +5709,15 @@ test('an answer that fails to reach OpenFox keeps the question for another try',
   const telegram = fakeTelegram()
   let fail = true
   const answers = []
-  const rest = { async getLocale() { return 'fr' }, async answerQuestion(s, c, a) { if (fail) throw new Error('OpenFox 502'); answers.push(a) } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async answerQuestion(s, c, a) {
+      if (fail) throw new Error('OpenFox 502')
+      answers.push(a)
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv._showQuestion({ callId: 'q1', question: 'Nom ?', type: 'text' }, 's1')
   await conv.handleText('Bob')
@@ -4102,21 +5730,55 @@ test('an answer that fails to reach OpenFox keeps the question for another try',
 
 test('a formatted message never exceeds Telegram length once converted to HTML', async () => {
   const telegram = fakeTelegram()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   // "&" becomes "&amp;": 3,000 of them are 15,000 characters of HTML.
-  await conv.sendFormatted(('a & b < c\n').repeat(300))
+  await conv.sendFormatted('a & b < c\n'.repeat(300))
   assert.ok(telegram.sent.length > 1)
   for (const m of telegram.sent) {
     assert.equal(m.extra?.parse_mode, 'HTML')
     assert.ok(m.text.length <= 4096, `length ${m.text.length}`)
   }
-  assert.equal(telegram.sent.map((m) => m.text).join('').replaceAll('&amp;', '&').replaceAll('&lt;', '<'), ('a & b < c\n').repeat(300))
+  assert.equal(
+    telegram.sent
+      .map((m) => m.text)
+      .join('')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<'),
+    'a & b < c\n'.repeat(300),
+  )
 })
 
 test('a project name follows OpenFox rules: letters, digits, dot, dash, underscore, spaces', async () => {
   const created = []
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async getDefaultWorkdir() { return '/srv' }, async createProject(name, workdir) { created.push(workdir); return { id: 'p' } }, async listSessions() { return [] }, async listProjects() { return [] } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async getDefaultWorkdir() {
+      return '/srv'
+    },
+    async createProject(name, workdir) {
+      created.push(workdir)
+      return { id: 'p' }
+    },
+    async listSessions() {
+      return []
+    },
+    async listProjects() {
+      return []
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   for (const bad of ['../../tmp/x', 'a/b', 'a\\b', 'pré-projet', '..']) {
     await conv.handleText(`/new ${bad}`)
@@ -4173,7 +5835,11 @@ test('/model without session says "Pas de session active"', async () => {
   const conv = new Conversation({
     chatId: 'c1',
     telegram: { sendMessage: async (c, t) => sent.push(t), sendChatAction: async () => {} },
-    rest: { async getLocale() { return 'fr' } },
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+    },
     subscribe: fakeSubscribe().subscribe,
     logger: noopLogger,
   })
@@ -4215,8 +5881,13 @@ test('re-import (cache-bust) stops the previous runtime', { timeout: 5000 }, asy
   const origPort = process.env.OPENFOX_PORT
   globalThis.fetch = async () => ({ status: 200, json: async () => ({ ok: true, result: [] }) })
   globalThis.WebSocket = class {
-    constructor(url) { this.url = url; this.readyState = 1 }
-    close() { this.readyState = 3 }
+    constructor(url) {
+      this.url = url
+      this.readyState = 1
+    }
+    close() {
+      this.readyState = 3
+    }
     send() {}
     addEventListener() {}
     removeEventListener() {}
@@ -4225,8 +5896,12 @@ test('re-import (cache-bust) stops the previous runtime', { timeout: 5000 }, asy
 
   let modA, modB
   t.after(() => {
-    try { modA?.deactivate() } catch {}
-    try { modB?.deactivate() } catch {}
+    try {
+      modA?.deactivate()
+    } catch {}
+    try {
+      modB?.deactivate()
+    } catch {}
     globalThis.fetch = origFetch
     globalThis.WebSocket = origWebSocket
     if (origPort === undefined) delete process.env.OPENFOX_PORT
@@ -4273,7 +5948,15 @@ function confirmConv({ locale = 'fr', rest = {}, telegram } = {}) {
   const conv = new Conversation({
     chatId: 1,
     telegram: tg,
-    rest: { async getLocale() { return locale }, async sendMessage() { return {} }, ...rest },
+    rest: {
+      async getLocale() {
+        return locale
+      },
+      async sendMessage() {
+        return {}
+      },
+      ...rest,
+    },
     logger: noopLogger,
     subscribe,
   })
@@ -4288,7 +5971,10 @@ test('compaction then a queued message: the turn lasts until the answer to that 
   const ev = registered[0].onEvent
   // Compaction first (its own chat.done), then the server injects the queued
   // message (a chat.done for it), then the agent answers it.
-  ev({ type: 'chat.message', payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ', isCompactionSummary: true } } })
+  ev({
+    type: 'chat.message',
+    payload: { message: { id: 'sum', role: 'assistant', content: 'RÉSUMÉ', isCompactionSummary: true } },
+  })
   ev({ type: 'chat.done', payload: { messageId: 'sum', reason: 'complete' } })
   ev({ type: 'chat.done', payload: { messageId: 'asap1', reason: 'complete' } })
   const endedEarly = await Promise.race([turn.then(() => true), sleep(60).then(() => false)])
@@ -4317,7 +6003,10 @@ test('permission requests say what is asked, like the web UI', async () => {
     const { conv, telegram, registered } = confirmConv({ locale })
     await conv._ensureLocale()
     const turn = conv.runTurn('s1', 'go')
-    registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason } })
+    registered[0].onEvent({
+      type: 'chat.path_confirmation',
+      payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason },
+    })
     await sleep(5)
     const sent = telegram.sent.find((m) => m.text.includes('🔒'))
     assert.ok(sent.text.includes(expected), `${locale}/${reason}: ${sent.text}`)
@@ -4327,15 +6016,30 @@ test('permission requests say what is asked, like the web UI', async () => {
 })
 
 test('the "allow everything" button is named like the web UI and hidden for git --no-verify', async () => {
-  for (const [locale, label] of [['fr', 'Tout autoriser'], ['en', 'Allow everything']]) {
+  for (const [locale, label] of [
+    ['fr', 'Tout autoriser'],
+    ['en', 'Allow everything'],
+  ]) {
     const { conv, telegram, registered } = confirmConv({ locale })
     await conv._ensureLocale()
     const turn = conv.runTurn('s1', 'go')
-    registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' } })
-    registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p2', tool: 'run_command', paths: ['git commit --no-verify'], reason: 'git_no_verify' } })
+    registered[0].onEvent({
+      type: 'chat.path_confirmation',
+      payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' },
+    })
+    registered[0].onEvent({
+      type: 'chat.path_confirmation',
+      payload: { callId: 'p2', tool: 'run_command', paths: ['git commit --no-verify'], reason: 'git_no_verify' },
+    })
     await sleep(10)
-    const buttons = (id) => telegram.sent.find((m) => m.extra?.reply_markup?.inline_keyboard?.flat().some((b) => b.callback_data.includes(`:${id}:`))).extra.reply_markup.inline_keyboard.flat()
-    assert.ok(buttons('p1').some((b) => b.text === label && b.callback_data === 'path_confirm:p1:always'), `${locale}: ${JSON.stringify(buttons('p1'))}`)
+    const buttons = (id) =>
+      telegram.sent
+        .find((m) => m.extra?.reply_markup?.inline_keyboard?.flat().some((b) => b.callback_data.includes(`:${id}:`)))
+        .extra.reply_markup.inline_keyboard.flat()
+    assert.ok(
+      buttons('p1').some((b) => b.text === label && b.callback_data === 'path_confirm:p1:always'),
+      `${locale}: ${JSON.stringify(buttons('p1'))}`,
+    )
     assert.ok(!buttons('p2').some((b) => b.callback_data.endsWith(':always')), 'no blanket button for git --no-verify')
     assert.equal(buttons('p2').length, 2)
     conv.stopTurn()
@@ -4348,23 +6052,43 @@ test('"allow everything" switches the session to dangerous mode like the web UI,
   let failSwitch = false
   const { conv, telegram, registered } = confirmConv({
     rest: {
-      async confirmPath(...a) { calls.push(['confirmPath', ...a]); return {} },
-      async setDangerLevel(...a) { calls.push(['setDangerLevel', ...a]); if (failSwitch) throw new Error('boom'); return {} },
+      async confirmPath(...a) {
+        calls.push(['confirmPath', ...a])
+        return {}
+      },
+      async setDangerLevel(...a) {
+        calls.push(['setDangerLevel', ...a])
+        if (failSwitch) throw new Error('boom')
+        return {}
+      },
     },
   })
   const turn = conv.runTurn('s1', 'go')
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' },
+  })
   await sleep(5)
   await conv.handleCallback('path_confirm:p1:always')
-  assert.deepEqual(calls, [['setDangerLevel', 's1', 'dangerous']], 'the switch resolves the pending request on the server')
+  assert.deepEqual(
+    calls,
+    [['setDangerLevel', 's1', 'dangerous']],
+    'the switch resolves the pending request on the server',
+  )
   assert.equal(telegram.sent.at(-1).text, '✅ Mode dangereux activé : tout est autorisé pour cette session.')
 
   calls.length = 0
   failSwitch = true
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p2', tool: 'run_command', paths: ['/y'], reason: 'outside_workdir' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p2', tool: 'run_command', paths: ['/y'], reason: 'outside_workdir' },
+  })
   await sleep(5)
   await conv.handleCallback('path_confirm:p2:always')
-  assert.deepEqual(calls, [['setDangerLevel', 's1', 'dangerous'], ['confirmPath', 's1', 'p2', true, false]])
+  assert.deepEqual(calls, [
+    ['setDangerLevel', 's1', 'dangerous'],
+    ['confirmPath', 's1', 'p2', true, false],
+  ])
   assert.match(telegram.sent.at(-1).text, /mode dangereux/i)
   conv.stopTurn()
   await turn
@@ -4373,16 +6097,29 @@ test('"allow everything" switches the session to dangerous mode like the web UI,
 test('a permission click removes the buttons once, not twice', async () => {
   const telegram = progressTelegram()
   const edits = []
-  telegram.editMessageReplyMarkup = async (chatId, messageId) => { edits.push(messageId) }
+  telegram.editMessageReplyMarkup = async (chatId, messageId) => {
+    edits.push(messageId)
+  }
   const { subscribe, registered } = fakeSubscribe()
   const r = createRuntime({ telegram, rest: runtimeRest(), subscribe, logger: noopLogger, auth: { userId: 1 } })
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: '/send s1 go' } })
   assert.ok(await until(() => registered.length > 0))
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' },
+  })
   assert.ok(await until(() => telegram.sent.some((m) => m.text.includes('🔒'))))
   const messageId = 100 + telegram.sent.findIndex((m) => m.text.includes('🔒'))
-  telegram._push({ update_id: 2, callback_query: { id: 'cb', from: { id: 1 }, message: { message_id: messageId, chat: { id: 7 } }, data: 'path_confirm:p1:allow' } })
+  telegram._push({
+    update_id: 2,
+    callback_query: {
+      id: 'cb',
+      from: { id: 1 },
+      message: { message_id: messageId, chat: { id: 7 } },
+      data: 'path_confirm:p1:allow',
+    },
+  })
   assert.ok(await until(() => edits.length > 0))
   await sleep(60)
   r.stop()
@@ -4393,16 +6130,45 @@ test('routine confirmation and turn bookkeeping is logged at debug level, not in
   const infos = []
   const logger = { debug() {}, info: (m) => infos.push(String(m)), warn() {}, error() {} }
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram: progressTelegram(), rest: { async getLocale() { return 'fr' }, async sendMessage() { return {}; }, async confirmPath() { return {} } }, logger, subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram: progressTelegram(),
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+      async confirmPath() {
+        return {}
+      },
+    },
+    logger,
+    subscribe,
+  })
   const turn = conv.runTurn('s1', 'go')
-  registered[0].onEvent({ type: 'chat.path_confirmation', payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' } })
+  registered[0].onEvent({
+    type: 'chat.path_confirmation',
+    payload: { callId: 'p1', tool: 'run_command', paths: ['/x'], reason: 'outside_workdir' },
+  })
   await sleep(5)
   await conv.handleCallback('path_confirm:p1:allow')
-  registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'sub', reason: 'complete', agentType: 'sub-agent' } })
+  registered[0].onEvent({
+    type: 'chat.done',
+    payload: { messageId: 'sub', reason: 'complete', agentType: 'sub-agent' },
+  })
   registered[0].onEvent({ type: 'chat.done', payload: { messageId: 'w', reason: 'waiting_for_user' } })
   conv.stopTurn()
   await turn
-  assert.deepEqual(infos.filter((m) => /_showPathConfirmation|path_confirm callback|confirmPath result|buttons removed|no finish|removing path confirmation/.test(m)), [])
+  assert.deepEqual(
+    infos.filter((m) =>
+      /_showPathConfirmation|path_confirm callback|confirmPath result|buttons removed|no finish|removing path confirmation/.test(
+        m,
+      ),
+    ),
+    [],
+  )
 })
 
 // ---------------------------------------------------------------------------
@@ -4414,7 +6180,11 @@ const P_LLAMA = '570e0009-0838-42ff-919a-c037fc25a82f'
 const P_ORCA = '6366b9d5-2ad3-4ec5-b09c-88ae886d0591'
 const P_OPENR = '0fd5f170-a414-4cf1-9694-692ff58f2745'
 const GGUF = 'C:\\ProgramData\\ajean\\models\\Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_XXS-mtp.gguf'
-const OPENR_MODELS = ['anthropic/claude-haiku-5.5', 'anthropic/claude-haiku-5.5:batch', ...Array.from({ length: 28 }, (_, i) => `vendor-${i}/model-${i}-instruct`)]
+const OPENR_MODELS = [
+  'anthropic/claude-haiku-5.5',
+  'anthropic/claude-haiku-5.5:batch',
+  ...Array.from({ length: 28 }, (_, i) => `vendor-${i}/model-${i}-instruct`),
+]
 
 function providersFixture() {
   return {
@@ -4427,21 +6197,41 @@ function providersFixture() {
   }
 }
 
-function modelConv({ providers = providersFixture(), session = { id: 's1', providerId: P_LLAMA, providerModel: GGUF, metadata: { title: 'Ma session' } }, rest = {} } = {}) {
+function modelConv({
+  providers = providersFixture(),
+  session = { id: 's1', providerId: P_LLAMA, providerModel: GGUF, metadata: { title: 'Ma session' } },
+  rest = {},
+} = {}) {
   const telegram = progressTelegram()
   telegram.deleted = []
-  telegram.deleteMessage = async (c, id) => { telegram.deleted.push(id) }
+  telegram.deleteMessage = async (c, id) => {
+    telegram.deleted.push(id)
+  }
   const calls = []
   const conv = new Conversation({
     chatId: 1,
     telegram,
     rest: {
-      async getLocale() { return 'fr' },
-      async listProviders() { return providers },
-      async getSessionDetail(id) { return { session: { ...session, id } } },
-      async setSessionProvider(id, providerId, model) { calls.push({ id, providerId, model }); return { id, providerModel: model, metadata: session.metadata } },
-      async createSession(projectId, title) { calls.push({ create: title, projectId }); return { id: 'new1', title } },
-      async listProjects() { return [{ id: 'p1', name: 'P1' }] },
+      async getLocale() {
+        return 'fr'
+      },
+      async listProviders() {
+        return providers
+      },
+      async getSessionDetail(id) {
+        return { session: { ...session, id } }
+      },
+      async setSessionProvider(id, providerId, model) {
+        calls.push({ id, providerId, model })
+        return { id, providerModel: model, metadata: session.metadata }
+      },
+      async createSession(projectId, title) {
+        calls.push({ create: title, projectId })
+        return { id: 'new1', title }
+      },
+      async listProjects() {
+        return [{ id: 'p1', name: 'P1' }]
+      },
       ...rest,
     },
     logger: noopLogger,
@@ -4455,10 +6245,14 @@ function modelConv({ providers = providersFixture(), session = { id: 's1', provi
 }
 
 const keyboardOf = (m) => m.extra?.reply_markup?.inline_keyboard?.flat() ?? []
-const allCallbacksFit = (telegram) => telegram.sent.flatMap(keyboardOf).every((b) => typeof b.text === 'string' && Buffer.byteLength(b.callback_data) <= 64)
+const allCallbacksFit = (telegram) =>
+  telegram.sent.flatMap(keyboardOf).every((b) => typeof b.text === 'string' && Buffer.byteLength(b.callback_data) <= 64)
 
 test('OpenFoxRestClient.listProviders returns the providers and the active provider id', async () => {
-  const client = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: async () => ({ status: 200, json: async () => providersFixture() }) })
+  const client = new OpenFoxRestClient({
+    baseUrl: 'http://x',
+    fetchImpl: async () => ({ status: 200, json: async () => providersFixture() }),
+  })
   const r = await client.listProviders()
   assert.equal(r.activeProviderId, P_ORCA)
   assert.equal(r.providers[0].models[0].id, GGUF)
@@ -4469,9 +6263,15 @@ test('/model lists the providers by name, marks the session one, and every butto
   await conv.handleText('/model')
   const buttons = keyboardOf(telegram.sent.at(-1))
   const texts = buttons.map((b) => b.text)
-  assert.ok(texts.some((t) => t.includes('llamacpp') && t.startsWith('✓')), JSON.stringify(texts))
+  assert.ok(
+    texts.some((t) => t.includes('llamacpp') && t.startsWith('✓')),
+    JSON.stringify(texts),
+  )
   assert.ok(texts.some((t) => t.includes('OrcaRouter')))
-  assert.ok(texts.some((t) => t.includes('OpenRouter (30)')), JSON.stringify(texts))
+  assert.ok(
+    texts.some((t) => t.includes('OpenRouter (30)')),
+    JSON.stringify(texts),
+  )
   assert.ok(!texts.some((t) => t.includes(P_LLAMA)), 'no UUID shown')
   assert.ok(allCallbacksFit(telegram))
 })
@@ -4491,7 +6291,9 @@ test('choosing a model sets the exact model id (with ":" in it) on the session',
 })
 
 test('a local model path is shown by its file name and set with its full id', async () => {
-  const { conv, telegram, calls } = modelConv({ session: { id: 's1', providerId: P_ORCA, providerModel: 'orcarouter/free' } })
+  const { conv, telegram, calls } = modelConv({
+    session: { id: 's1', providerId: P_ORCA, providerModel: 'orcarouter/free' },
+  })
   await conv.handleText('/model')
   await conv.handleCallback(keyboardOf(telegram.sent.at(-1)).find((b) => b.text.includes('llamacpp')).callback_data)
   const btn = keyboardOf(telegram.sent.at(-1)).find((b) => b.text.includes('.gguf'))
@@ -4502,7 +6304,9 @@ test('a local model path is shown by its file name and set with its full id', as
 })
 
 test('the current model is marked in its list', async () => {
-  const { conv, telegram } = modelConv({ session: { id: 's1', providerId: P_ORCA, providerModel: 'orcarouter/fusion' } })
+  const { conv, telegram } = modelConv({
+    session: { id: 's1', providerId: P_ORCA, providerModel: 'orcarouter/fusion' },
+  })
   await conv.handleText('/model')
   await conv.handleCallback(keyboardOf(telegram.sent.at(-1)).find((b) => b.text.includes('OrcaRouter')).callback_data)
   const texts = keyboardOf(telegram.sent.at(-1)).map((b) => b.text)
@@ -4523,7 +6327,10 @@ test('long model lists are paged, and typing a word filters them', async () => {
   // Typed text while the list is open filters the models (it is not sent to the agent).
   await conv.handleText('batch')
   const filtered = keyboardOf(telegram.sent.at(-1)).filter((b) => b.callback_data.startsWith('mdl:'))
-  assert.deepEqual(filtered.map((b) => b.text), ['anthropic/claude-haiku-5.5:batch'])
+  assert.deepEqual(
+    filtered.map((b) => b.text),
+    ['anthropic/claude-haiku-5.5:batch'],
+  )
   await conv.handleCallback(filtered[0].callback_data)
   assert.equal(calls[0].model, 'anthropic/claude-haiku-5.5:batch')
   assert.ok(allCallbacksFit(telegram))
@@ -4545,7 +6352,10 @@ test('creating a session asks for a model, also with /new_session <title>; "defa
     const { conv, telegram, calls } = modelConv()
     for (const t of start) await conv.handleText(t)
     const buttons = keyboardOf(telegram.sent.at(-1))
-    assert.ok(buttons.some((b) => b.text.includes('OpenRouter')), `${start}: ${JSON.stringify(buttons.map((b) => b.text))}`)
+    assert.ok(
+      buttons.some((b) => b.text.includes('OpenRouter')),
+      `${start}: ${JSON.stringify(buttons.map((b) => b.text))}`,
+    )
     const def = buttons.find((b) => b.callback_data.startsWith('mdf:'))
     await conv.handleCallback(def.callback_data)
     assert.deepEqual(calls, [{ create: 'Démo', projectId: 'p1' }])
@@ -4558,7 +6368,10 @@ test('creating a session with a chosen model sets it on the new session', async 
   await conv.handleText('/new_session Démo')
   await conv.handleCallback(keyboardOf(telegram.sent.at(-1)).find((b) => b.text.includes('OrcaRouter')).callback_data)
   await conv.handleCallback(keyboardOf(telegram.sent.at(-1)).find((b) => b.text === 'orcarouter/fusion').callback_data)
-  assert.deepEqual(calls, [{ create: 'Démo', projectId: 'p1' }, { id: 'new1', providerId: P_ORCA, model: 'orcarouter/fusion' }])
+  assert.deepEqual(calls, [
+    { create: 'Démo', projectId: 'p1' },
+    { id: 'new1', providerId: P_ORCA, model: 'orcarouter/fusion' },
+  ])
   assert.equal(conv.state.sessionId, 'new1')
 })
 
@@ -4577,7 +6390,14 @@ test('cancelling a creation closes its list: a late click changes nothing', asyn
 
 test('an open model list does not swallow messages for ever', async () => {
   const sentToAgent = []
-  const { conv } = modelConv({ rest: { async sendMessage(id, content) { sentToAgent.push(content); return {} } } })
+  const { conv } = modelConv({
+    rest: {
+      async sendMessage(id, content) {
+        sentToAgent.push(content)
+        return {}
+      },
+    },
+  })
   await conv.handleText('/model')
   conv._picker.shownAt -= 11 * 60 * 1000 // older than the list lifetime
   const turn = conv.handleText('fais le point')
@@ -4608,9 +6428,16 @@ test('a typed answer to a question OpenFox no longer has goes to the agent as a 
   const telegram = fakeTelegram()
   const { subscribe } = fakeSubscribe()
   const rest = {
-    async getLocale() { return 'fr' },
-    async answerQuestion() { throw goneError() },
-    async sendMessage(id, content) { sentToSession.push({ id, content }); return {} },
+    async getLocale() {
+      return 'fr'
+    },
+    async answerQuestion() {
+      throw goneError()
+    },
+    async sendMessage(id, content) {
+      sentToSession.push({ id, content })
+      return {}
+    },
   }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe })
   conv.state.sessionId = 's1'
@@ -4620,7 +6447,10 @@ test('a typed answer to a question OpenFox no longer has goes to the agent as a 
   await sleep(10)
   assert.ok(!conv.hasPendingQuestion(), 'the stale question is dropped')
   assert.deepEqual(sentToSession, [{ id: 's1', content: 'fais plutôt le point' }])
-  assert.ok(telegram.sent.some((m) => /n'attend plus de réponse/.test(m.text)), JSON.stringify(telegram.sent.map((m) => m.text)))
+  assert.ok(
+    telegram.sent.some((m) => /n'attend plus de réponse/.test(m.text)),
+    JSON.stringify(telegram.sent.map((m) => m.text)),
+  )
   conv.stopTurn()
   await turn
   // The next message is a normal message too.
@@ -4630,7 +6460,18 @@ test('a typed answer to a question OpenFox no longer has goes to the agent as a 
 test('a button answer to a question OpenFox no longer has says it expired, nothing is sent to the agent', async () => {
   const sentToSession = []
   const telegram = fakeTelegram()
-  const rest = { async getLocale() { return 'fr' }, async answerQuestion() { throw goneError() }, async sendMessage(...a) { sentToSession.push(a); return {} } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async answerQuestion() {
+      throw goneError()
+    },
+    async sendMessage(...a) {
+      sentToSession.push(a)
+      return {}
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
   conv._showQuestion({ callId: 'q1', question: 'On y va ?', type: 'confirm' }, 's1')
   await sleep(5)
@@ -4654,7 +6495,10 @@ test('follow mode: the questions of an OpenFox turn are forgotten when that turn
 })
 
 test('OpenFoxRestClient errors carry the HTTP status', async () => {
-  const client = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: async () => ({ status: 404, json: async () => ({ error: 'No pending question with that ID' }) }) })
+  const client = new OpenFoxRestClient({
+    baseUrl: 'http://x',
+    fetchImpl: async () => ({ status: 404, json: async () => ({ error: 'No pending question with that ID' }) }),
+  })
   const e = await client.answerQuestion('s', 'c', 'x').catch((err) => err)
   assert.equal(e.status, 404)
   assert.match(e.message, /No pending question/)
@@ -4667,15 +6511,38 @@ test('OpenFoxRestClient errors carry the HTTP status', async () => {
 function questionTelegram() {
   const t = progressTelegram()
   t.edits = []
-  t.editMessageReplyMarkup = async (chatId, messageId) => { t.edits.push(messageId) }
+  t.editMessageReplyMarkup = async (chatId, messageId) => {
+    t.edits.push(messageId)
+  }
   return t
 }
-const choicePayload = { callId: 'qc', question: 'Quel langage ?', type: 'choice', options: [{ value: 'ts', label: 'TypeScript' }, { value: 'py', label: 'Python' }] }
+const choicePayload = {
+  callId: 'qc',
+  question: 'Quel langage ?',
+  type: 'choice',
+  options: [
+    { value: 'ts', label: 'TypeScript' },
+    { value: 'py', label: 'Python' },
+  ],
+}
 
 test('a choice question answered with a typed (custom) answer loses its buttons', async () => {
   const telegram = questionTelegram()
   const answers = []
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async answerQuestion(s, c, a) { answers.push(a) } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async answerQuestion(s, c, a) {
+        answers.push(a)
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   conv._showQuestion(choicePayload, 's1')
   await sleep(5)
   const questionId = 100 + telegram.sent.findIndex((m) => m.text.includes('Quel langage'))
@@ -4688,7 +6555,20 @@ test('a question forgotten at the end of its turn, or gone on OpenFox, loses its
   // end of the turn
   const t1 = questionTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const c1 = new Conversation({ chatId: 1, telegram: t1, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe })
+  const c1 = new Conversation({
+    chatId: 1,
+    telegram: t1,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+  })
   const turn = c1.runTurn('s1', 'go')
   registered[0].onEvent({ type: 'chat.ask_user', payload: choicePayload })
   await sleep(5)
@@ -4699,18 +6579,43 @@ test('a question forgotten at the end of its turn, or gone on OpenFox, loses its
   // gone on OpenFox (404)
   const t2 = questionTelegram()
   const gone = Object.assign(new Error('OpenFox 404: No pending question with that ID'), { status: 404 })
-  const c2 = new Conversation({ chatId: 1, telegram: t2, rest: { async getLocale() { return 'fr' }, async answerQuestion() { throw gone } }, logger: noopLogger, subscribe: fakeSubscribe().subscribe })
+  const c2 = new Conversation({
+    chatId: 1,
+    telegram: t2,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async answerQuestion() {
+        throw gone
+      },
+    },
+    logger: noopLogger,
+    subscribe: fakeSubscribe().subscribe,
+  })
   c2._showQuestion(choicePayload, 's1')
   await sleep(5)
   const q2 = 100 + t2.sent.findIndex((m) => m.text.includes('Quel langage'))
-  await c2.handleCallback(t2.sent.find((m) => m.text.includes('Quel langage')).extra.reply_markup.inline_keyboard.flat()[0].callback_data)
+  await c2.handleCallback(
+    t2.sent.find((m) => m.text.includes('Quel langage')).extra.reply_markup.inline_keyboard.flat()[0].callback_data,
+  )
   assert.deepEqual(t2.edits, [q2])
 })
 
 test('a question answered with a button loses its buttons once, not twice', async () => {
   const telegram = questionTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const r = createRuntime({ telegram, rest: runtimeRest({ async answerQuestion() { return {} } }), subscribe, logger: noopLogger, auth: { userId: 1 } })
+  const r = createRuntime({
+    telegram,
+    rest: runtimeRest({
+      async answerQuestion() {
+        return {}
+      },
+    }),
+    subscribe,
+    logger: noopLogger,
+    auth: { userId: 1 },
+  })
   r.start()
   telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: '/send s1 go' } })
   assert.ok(await until(() => registered.length > 0))
@@ -4718,7 +6623,15 @@ test('a question answered with a button loses its buttons once, not twice', asyn
   assert.ok(await until(() => telegram.sent.some((m) => m.text.includes('Quel langage'))))
   const q = telegram.sent.find((m) => m.text.includes('Quel langage'))
   const qId = 100 + telegram.sent.indexOf(q)
-  telegram._push({ update_id: 2, callback_query: { id: 'cb', from: { id: 1 }, message: { message_id: qId, chat: { id: 7 } }, data: q.extra.reply_markup.inline_keyboard.flat()[1].callback_data } })
+  telegram._push({
+    update_id: 2,
+    callback_query: {
+      id: 'cb',
+      from: { id: 1 },
+      message: { message_id: qId, chat: { id: 7 } },
+      data: q.extra.reply_markup.inline_keyboard.flat()[1].callback_data,
+    },
+  })
   assert.ok(await until(() => telegram.edits.length > 0))
   await sleep(60)
   r.stop()
@@ -4734,12 +6647,22 @@ function typingConv({ follow = () => true, rest = {} } = {}) {
   const timer = fakeTimer()
   const telegram = progressTelegram()
   telegram.actions = 0
-  telegram.sendChatAction = async () => { telegram.actions++ }
+  telegram.sendChatAction = async () => {
+    telegram.actions++
+  }
   const ms = multiSubscribe()
   const conv = new Conversation({
     chatId: 1,
     telegram,
-    rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} }, ...rest },
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+      ...rest,
+    },
     logger: noopLogger,
     subscribe: ms.subscribe,
     follow,
@@ -4748,7 +6671,9 @@ function typingConv({ follow = () => true, rest = {} } = {}) {
   conv._locale = 'fr'
   conv.state.sessionId = 's1'
   conv.state.stage = 'active'
-  const tickAll = () => { for (let id = 1; id <= 50; id++) timer._tick(id) }
+  const tickAll = () => {
+    for (let id = 1; id <= 50; id++) timer._tick(id)
+  }
   return { conv, telegram, timer, tickAll, ...ms }
 }
 
@@ -4760,9 +6685,14 @@ test('createWsSubscribe forwards the running state and the reasoning as a signal
     const got = []
     createWsSubscribe('http://127.0.0.1:10369', noopLogger)('s1', (m) => got.push(m))
     const ws = sockets[0]
-    ws._emit('message', { data: JSON.stringify({ type: 'chat.thinking', payload: { messageId: 'm', content: 'SECRET REASONING' } }) })
+    ws._emit('message', {
+      data: JSON.stringify({ type: 'chat.thinking', payload: { messageId: 'm', content: 'SECRET REASONING' } }),
+    })
     ws._emit('message', { data: JSON.stringify({ type: 'session.running', payload: { isRunning: true } }) })
-    assert.deepEqual(got, [{ type: 'chat.thinking', payload: {} }, { type: 'session.running', payload: { isRunning: true } }])
+    assert.deepEqual(got, [
+      { type: 'chat.thinking', payload: {} },
+      { type: 'session.running', payload: { isRunning: true } },
+    ])
     assert.ok(!JSON.stringify(got).includes('SECRET'), 'the reasoning never reaches the plugin')
   } finally {
     globalThis.WebSocket = original
@@ -4832,7 +6762,13 @@ test('follow: "typing…" stops when following stops, or after a silence when Op
 })
 
 test('follow: "typing…" shows at once when following a session that is already running', async () => {
-  const { conv, telegram } = typingConv({ rest: { async getSessionDetail() { return { session: { isRunning: true } } } } })
+  const { conv, telegram } = typingConv({
+    rest: {
+      async getSessionDetail() {
+        return { session: { isRunning: true } }
+      },
+    },
+  })
   conv.syncWatcher()
   await sleep(5)
   assert.ok(telegram.actions >= 1)
@@ -4842,7 +6778,21 @@ test('a long reasoning keeps a Telegram turn alive (the reasoning signal restart
   const timer = fakeTimer()
   const telegram = fakeTelegram()
   const { subscribe, registered } = fakeSubscribe()
-  const conv = new Conversation({ chatId: 1, telegram, rest: { async getLocale() { return 'fr' }, async sendMessage() { return {} } }, logger: noopLogger, subscribe, timer })
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: {
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+    },
+    logger: noopLogger,
+    subscribe,
+    timer,
+  })
   const turn = conv.handleText('/send s1 go')
   await sleep(5)
   registered[0].onEvent({ type: 'chat.thinking', payload: {} })
@@ -4864,7 +6814,9 @@ test('createWsSubscribe forwards a command output as an activity signal without 
   try {
     const got = []
     createWsSubscribe('http://127.0.0.1:10369', noopLogger)('s1', (m) => got.push(m))
-    sockets[0]._emit('message', { data: JSON.stringify({ type: 'chat.tool_output', payload: { callId: 'c', output: 'PRINTED SECRET' } }) })
+    sockets[0]._emit('message', {
+      data: JSON.stringify({ type: 'chat.tool_output', payload: { callId: 'c', output: 'PRINTED SECRET' } }),
+    })
     assert.deepEqual(got, [{ type: 'chat.tool_output', payload: {} }])
   } finally {
     globalThis.WebSocket = original
@@ -4876,7 +6828,17 @@ test('a silent Telegram turn does not expire while OpenFox says it is still runn
   const telegram = fakeTelegram()
   let running = true
   const { subscribe } = fakeSubscribe()
-  const rest = { async getLocale() { return 'fr' }, async sendMessage() { return {} }, async getSessionDetail() { return { session: { isRunning: running } } } }
+  const rest = {
+    async getLocale() {
+      return 'fr'
+    },
+    async sendMessage() {
+      return {}
+    },
+    async getSessionDetail() {
+      return { session: { isRunning: running } }
+    },
+  }
   const conv = new Conversation({ chatId: 1, telegram, rest, logger: noopLogger, subscribe, timer })
   const turn = conv.runTurn('s1', 'go')
   await sleep(5)
@@ -4886,15 +6848,27 @@ test('a silent Telegram turn does not expire while OpenFox says it is still runn
   running = false
   for (let id = 2; id <= 10; id++) timer._fireTimeout(id)
   await turn
-  assert.ok(telegram.sent.some((m) => m.text.includes('expiré')), 'over on OpenFox: the turn expires')
+  assert.ok(
+    telegram.sent.some((m) => m.text.includes('expiré')),
+    'over on OpenFox: the turn expires',
+  )
 })
 
 test('follow: after a silence, "typing…" stays while OpenFox says the turn runs, and stops when it does not', async () => {
   let running = true
-  const { conv, telegram, timer, tickAll, open } = typingConv({ rest: { async getSessionDetail() { return { session: { isRunning: running } } } } })
+  const { conv, telegram, timer, tickAll, open } = typingConv({
+    rest: {
+      async getSessionDetail() {
+        return { session: { isRunning: running } }
+      },
+    },
+  })
   conv.syncWatcher()
   await sleep(5)
-  open()[0].onEvent({ type: 'chat.tool_call', payload: { callId: 'c', tool: 'run_command', args: { command: 'npm test' } } })
+  open()[0].onEvent({
+    type: 'chat.tool_call',
+    payload: { callId: 'c', tool: 'run_command', args: { command: 'npm test' } },
+  })
   for (let id = 1; id <= 50; id++) timer._fireTimeout(id)
   await sleep(5)
   let n = telegram.actions
@@ -4919,7 +6893,12 @@ test('follow: a command output keeps "typing…" going', () => {
 // Criteria and workflow launch (the web UI's criteria sidebar and "▶ Build & Verify").
 // ---------------------------------------------------------------------------
 
-const BUILD_WF = { id: 'default', name: 'Build & Verify', scope: 'builtin', subGroups: ['build', 'verify', 'code review', 'summarize'] }
+const BUILD_WF = {
+  id: 'default',
+  name: 'Build & Verify',
+  scope: 'builtin',
+  subGroups: ['build', 'verify', 'code review', 'summarize'],
+}
 const PARAM_WF = { id: 'fix-issue', name: 'Fix issue', scope: 'user', parameters: [{ name: 'issue', required: true }] }
 
 function criteriaSession(overrides = {}) {
@@ -4938,7 +6917,13 @@ function criteriaSession(overrides = {}) {
   }
 }
 
-function criteriaConv({ session = criteriaSession(), detail = {}, rest = {}, workflows = [BUILD_WF, PARAM_WF], timer } = {}) {
+function criteriaConv({
+  session = criteriaSession(),
+  detail = {},
+  rest = {},
+  workflows = [BUILD_WF, PARAM_WF],
+  timer,
+} = {}) {
   const telegram = progressTelegram()
   const calls = { put: [], launch: [], workflows: [] }
   const ms = multiSubscribe()
@@ -4946,13 +6931,31 @@ function criteriaConv({ session = criteriaSession(), detail = {}, rest = {}, wor
     chatId: 1,
     telegram,
     rest: {
-      async getLocale() { return 'fr' },
-      async sendMessage() { return {} },
-      async getSessionDetail() { return { session, messages: [], activeWorkflowExecution: null, ...detail } },
-      async listWorkflows(workdir) { calls.workflows.push(workdir); return workflows },
-      async setCriteria(id, criteria) { calls.put.push({ id, criteria }); session.metadataEntries.criteria = criteria; return { success: true } },
-      async launchWorkflow(id, launch) { calls.launch.push({ id, ...launch }); return { status: 'started' } },
-      async stopSession() { return {} },
+      async getLocale() {
+        return 'fr'
+      },
+      async sendMessage() {
+        return {}
+      },
+      async getSessionDetail() {
+        return { session, messages: [], activeWorkflowExecution: null, ...detail }
+      },
+      async listWorkflows(workdir) {
+        calls.workflows.push(workdir)
+        return workflows
+      },
+      async setCriteria(id, criteria) {
+        calls.put.push({ id, criteria })
+        session.metadataEntries.criteria = criteria
+        return { success: true }
+      },
+      async launchWorkflow(id, launch) {
+        calls.launch.push({ id, ...launch })
+        return { status: 'started' }
+      },
+      async stopSession() {
+        return {}
+      },
       ...rest,
     },
     logger: noopLogger,
@@ -4971,17 +6974,29 @@ test('OpenFoxRestClient.listWorkflows merges the built-in, user and project work
     baseUrl: 'http://x',
     fetchImpl: async (url) => {
       urls.push(String(url))
-      return { status: 200, json: async () => ({ defaults: [{ id: 'a' }], userItems: [{ id: 'b' }], projectItems: [{ id: 'c' }] }) }
+      return {
+        status: 200,
+        json: async () => ({ defaults: [{ id: 'a' }], userItems: [{ id: 'b' }], projectItems: [{ id: 'c' }] }),
+      }
     },
   })
   const list = await client.listWorkflows('/home/me/projet')
-  assert.deepEqual(list.map((w) => w.id), ['a', 'b', 'c'])
+  assert.deepEqual(
+    list.map((w) => w.id),
+    ['a', 'b', 'c'],
+  )
   assert.equal(urls[0], 'http://x/api/workflows?workdir=%2Fhome%2Fme%2Fprojet')
 })
 
 test('OpenFoxRestClient.setCriteria PUTs the whole list', async () => {
   const calls = []
-  const client = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: async (url, opts) => { calls.push([String(url), opts]); return { status: 200, json: async () => ({ success: true }) } } })
+  const client = new OpenFoxRestClient({
+    baseUrl: 'http://x',
+    fetchImpl: async (url, opts) => {
+      calls.push([String(url), opts])
+      return { status: 200, json: async () => ({ success: true }) }
+    },
+  })
   await client.setCriteria('s1', [{ id: '0', description: 'd', status: 'pending' }])
   assert.equal(calls[0][0], 'http://x/api/sessions/s1/criteria')
   assert.equal(calls[0][1].method, 'PUT')
@@ -5008,12 +7023,20 @@ test('OpenFoxRestClient.launchWorkflow: queued when the agent works, an error me
   const client = new OpenFoxRestClient({ baseUrl: 'http://x', WebSocketImpl: FakeWS })
   const queued = client.launchWorkflow('s1', { workflowId: 'default' })
   sockets[0]._emit('open', {})
-  sockets[0]._emit('message', { data: JSON.stringify({ type: 'queue.state', id: sockets[0].sent[0].id, payload: { success: true } }) })
+  sockets[0]._emit('message', {
+    data: JSON.stringify({ type: 'queue.state', id: sockets[0].sent[0].id, payload: { success: true } }),
+  })
   assert.deepEqual(await queued, { status: 'queued' })
   const failed = client.launchWorkflow('s1', {})
   sockets[1]._emit('open', {})
   assert.deepEqual(sockets[1].sent[0].payload, { sessionId: 's1', scope: 'auto' })
-  sockets[1]._emit('message', { data: JSON.stringify({ type: 'error', id: sockets[1].sent[0].id, payload: { code: 'NO_WORK', message: 'Aucun critère en attente' } }) })
+  sockets[1]._emit('message', {
+    data: JSON.stringify({
+      type: 'error',
+      id: sockets[1].sent[0].id,
+      payload: { code: 'NO_WORK', message: 'Aucun critère en attente' },
+    }),
+  })
   await assert.rejects(failed, /Aucun critère en attente/)
   const dropped = client.launchWorkflow('s1', {})
   sockets[2].close()
@@ -5041,12 +7064,18 @@ test('/criteria: no criterion, only the add buttons; nothing pending, no launch 
   const empty = criteriaConv({ session: criteriaSession({ metadataEntries: {} }) })
   await empty.conv.handleText('/criteria')
   assert.ok(empty.telegram.sent.at(-1).text.includes('Aucun critère'))
-  assert.deepEqual(keyboardOf(empty.telegram.sent.at(-1)).map((b) => b.text), ['➕ Ajouter', '🤖 Ajouter les critères proposés', '✖ Annuler'])
+  assert.deepEqual(
+    keyboardOf(empty.telegram.sent.at(-1)).map((b) => b.text),
+    ['➕ Ajouter', '🤖 Ajouter les critères proposés', '✖ Annuler'],
+  )
   const s = criteriaSession()
   s.metadataEntries.criteria[1].status = 'passed'
   const done = criteriaConv({ session: s })
   await done.conv.handleText('/criteria')
-  assert.deepEqual(keyboardOf(done.telegram.sent.at(-1)).map((b) => b.text), ['➕ Ajouter', '🤖 Ajouter les critères proposés', '✖ Annuler'])
+  assert.deepEqual(
+    keyboardOf(done.telegram.sent.at(-1)).map((b) => b.text),
+    ['➕ Ajouter', '🤖 Ajouter les critères proposés', '✖ Annuler'],
+  )
 })
 
 test('/criteria without an active session asks to pick one', async () => {
@@ -5069,7 +7098,10 @@ test('adding criteria: one per line, numbered after the highest id, the whole li
     { id: '4', description: 'La CI passe', status: 'pending' },
   ])
   const texts = telegram.sent.map((m) => m.text)
-  assert.ok(texts.some((t) => t.includes('2 critères ajoutés')), JSON.stringify(texts))
+  assert.ok(
+    texts.some((t) => t.includes('2 critères ajoutés')),
+    JSON.stringify(texts),
+  )
   assert.ok(telegram.sent.at(-1).text.includes('⏳ La CI passe'))
   // The next message goes to the agent again.
   await conv.handleText('/status')
@@ -5077,7 +7109,13 @@ test('adding criteria: one per line, numbered after the highest id, the whole li
 })
 
 test('adding criteria: a command cancels, the text is not added', async () => {
-  const { conv, calls } = criteriaConv({ rest: { async listAgents() { return [] } } })
+  const { conv, calls } = criteriaConv({
+    rest: {
+      async listAgents() {
+        return []
+      },
+    },
+  })
   await conv.handleCallback('crit:add')
   await conv.handleText('/agents')
   // The next text goes to the agent.
@@ -5110,8 +7148,14 @@ test('the end of a turn offers the build when criteria are pending, as the web U
 for (const [label, opts] of [
   ['the session is done', { session: criteriaSession({ phase: 'done' }) }],
   ['a workflow runs', { detail: { activeWorkflowExecution: { status: 'running' } } }],
-  ['a workflow waits for the user', { detail: { activeWorkflowExecution: { status: 'waiting', workflowName: 'Build & Verify' } } }],
-  ['nothing is pending', { session: criteriaSession({ metadataEntries: { criteria: [{ id: '0', description: 'x', status: 'passed' }] } }) }],
+  [
+    'a workflow waits for the user',
+    { detail: { activeWorkflowExecution: { status: 'waiting', workflowName: 'Build & Verify' } } },
+  ],
+  [
+    'nothing is pending',
+    { session: criteriaSession({ metadataEntries: { criteria: [{ id: '0', description: 'x', status: 'passed' }] } }) },
+  ],
 ]) {
   test(`no build offer at the end of a turn when ${label}`, async () => {
     const { conv, telegram, subs } = criteriaConv(opts)
@@ -5120,7 +7164,10 @@ for (const [label, opts] of [
     subs[0].onEvent({ type: 'chat.delta', payload: { messageId: 'a1', content: 'Bonjour.' } })
     subs[0].onEvent({ type: 'chat.done', payload: { messageId: 'a1', reason: 'complete' } })
     await turn
-    assert.ok(!telegram.sent.some((m) => keyboardOf(m).some((b) => b.text.startsWith('▶ Build'))), JSON.stringify(telegram.sent.map((m) => m.text)))
+    assert.ok(
+      !telegram.sent.some((m) => keyboardOf(m).some((b) => b.text.startsWith('▶ Build'))),
+      JSON.stringify(telegram.sent.map((m) => m.text)),
+    )
   })
 }
 
@@ -5145,7 +7192,10 @@ test('a launch button starts the workflow and follows it to its end, not to the 
   const { conv, telegram, calls, subs } = criteriaConv()
   await launchFrom(conv, telegram)
   assert.deepEqual(calls.launch, [{ id: 's1', workflowId: 'default', scope: 'builtin' }])
-  assert.ok(telegram.sent.some((m) => m.text.includes('Build & Verify lancé')), JSON.stringify(telegram.sent.map((m) => m.text)))
+  assert.ok(
+    telegram.sent.some((m) => m.text.includes('Build & Verify lancé')),
+    JSON.stringify(telegram.sent.map((m) => m.text)),
+  )
   assert.equal(conv.isTurnRunning(), true)
   const ev = subs.at(-1).onEvent
   ev({ type: 'session.running', payload: { isRunning: true } })
@@ -5168,7 +7218,14 @@ test('a launch button starts the workflow and follows it to its end, not to the 
 
 test('a workflow launch: a running state of false before OpenFox acknowledged the launch does not end it', async () => {
   let ack
-  const { conv, telegram, subs } = criteriaConv({ rest: { launchWorkflow: () => new Promise((resolve) => { ack = resolve }) } })
+  const { conv, telegram, subs } = criteriaConv({
+    rest: {
+      launchWorkflow: () =>
+        new Promise((resolve) => {
+          ack = resolve
+        }),
+    },
+  })
   await launchFrom(conv, telegram)
   subs.at(-1).onEvent({ type: 'session.running', payload: { isRunning: false } })
   ack({ status: 'started' })
@@ -5181,7 +7238,14 @@ test('a workflow launch: a running state of false before OpenFox acknowledged th
 
 test('/stop stops a workflow launched from Telegram', async () => {
   const stopped = []
-  const { conv, telegram } = criteriaConv({ rest: { async stopSession(id) { stopped.push(id); return {} } } })
+  const { conv, telegram } = criteriaConv({
+    rest: {
+      async stopSession(id) {
+        stopped.push(id)
+        return {}
+      },
+    },
+  })
   await launchFrom(conv, telegram)
   await conv.handleText('/stop')
   await sleep(5)
@@ -5190,16 +7254,31 @@ test('/stop stops a workflow launched from Telegram', async () => {
 })
 
 test('a workflow launch queued by OpenFox says so and waits for nothing', async () => {
-  const { conv, telegram } = criteriaConv({ rest: { async launchWorkflow() { return { status: 'queued' } } } })
+  const { conv, telegram } = criteriaConv({
+    rest: {
+      async launchWorkflow() {
+        return { status: 'queued' }
+      },
+    },
+  })
   await launchFrom(conv, telegram)
   assert.ok(telegram.sent.at(-1).text.includes('mis en file'), telegram.sent.at(-1).text)
   assert.equal(conv.isTurnRunning(), false)
 })
 
 test('a refused workflow launch shows the reason', async () => {
-  const { conv, telegram } = criteriaConv({ rest: { async launchWorkflow() { throw new Error('Aucun critère en attente sur lequel travailler') } } })
+  const { conv, telegram } = criteriaConv({
+    rest: {
+      async launchWorkflow() {
+        throw new Error('Aucun critère en attente sur lequel travailler')
+      },
+    },
+  })
   await launchFrom(conv, telegram)
-  assert.ok(telegram.sent.at(-1).text.includes('⚠️') && telegram.sent.at(-1).text.includes('Aucun critère en attente'), telegram.sent.at(-1).text)
+  assert.ok(
+    telegram.sent.at(-1).text.includes('⚠️') && telegram.sent.at(-1).text.includes('Aucun critère en attente'),
+    telegram.sent.at(-1).text,
+  )
   assert.equal(conv.isTurnRunning(), false)
 })
 
@@ -5227,7 +7306,14 @@ test('launch buttons of an older list have expired', async () => {
 })
 
 test('a launch while a turn started here runs is queued on OpenFox without a second turn', async () => {
-  const { conv, telegram, calls } = criteriaConv({ rest: { async launchWorkflow(id, l) { calls.launch.push({ id, ...l }); return { status: 'queued' } } } })
+  const { conv, telegram, calls } = criteriaConv({
+    rest: {
+      async launchWorkflow(id, l) {
+        calls.launch.push({ id, ...l })
+        return { status: 'queued' }
+      },
+    },
+  })
   await conv.handleText('/criteria')
   const button = keyboardOf(telegram.sent.at(-1)).find((b) => b.text === '▶ Build & Verify')
   const turn = conv.handleText('encore un détail')
@@ -5250,7 +7336,10 @@ test('follow: the end of an OpenFox turn offers the build too', async () => {
   ev({ type: 'chat.delta', payload: { messageId: 'w1', content: 'Plan prêt.' } })
   ev({ type: 'chat.done', payload: { messageId: 'w1', reason: 'complete' } })
   await sleep(20)
-  assert.ok(c.telegram.sent.some((m) => m.text.includes('1 critère en attente')), JSON.stringify(c.telegram.sent.map((m) => m.text)))
+  assert.ok(
+    c.telegram.sent.some((m) => m.text.includes('1 critère en attente')),
+    JSON.stringify(c.telegram.sent.map((m) => m.text)),
+  )
 })
 
 test('/criteria is a command of the menu, in French and English', () => {
@@ -5275,9 +7364,20 @@ const WAITING_EXEC = {
 test('OpenFoxRestClient.launchWorkflow resumes a paused workflow without a scope, as the web UI does', async () => {
   const { FakeWS, sockets } = fakeWebSocketClass()
   const client = new OpenFoxRestClient({ baseUrl: 'http://x', WebSocketImpl: FakeWS })
-  const p = client.launchWorkflow('s1', { workflowId: 'default', resumeFrom: 'work_location', stepOutput: {}, userChoice: 'Start a new workspace' })
+  const p = client.launchWorkflow('s1', {
+    workflowId: 'default',
+    resumeFrom: 'work_location',
+    stepOutput: {},
+    userChoice: 'Start a new workspace',
+  })
   sockets[0]._emit('open', {})
-  assert.deepEqual(sockets[0].sent[0].payload, { sessionId: 's1', workflowId: 'default', resumeFrom: 'work_location', stepOutput: {}, userChoice: 'Start a new workspace' })
+  assert.deepEqual(sockets[0].sent[0].payload, {
+    sessionId: 's1',
+    workflowId: 'default',
+    resumeFrom: 'work_location',
+    stepOutput: {},
+    userChoice: 'Start a new workspace',
+  })
   sockets[0]._emit('message', { data: JSON.stringify({ type: 'ack', id: sockets[0].sent[0].id }) })
   assert.deepEqual(await p, { status: 'started' })
 })
@@ -5309,12 +7409,24 @@ test('a workflow paused on a step waiting for the user shows its choices, and a 
   const prompt = telegram.sent.at(-1)
   assert.ok(prompt.text.includes('Build & Verify attend ton choix (Where to work)'), prompt.text)
   const buttons = keyboardOf(prompt)
-  assert.deepEqual(buttons.map((b) => b.text), ['Work in current workspace', 'Start a new workspace'])
+  assert.deepEqual(
+    buttons.map((b) => b.text),
+    ['Work in current workspace', 'Start a new workspace'],
+  )
   assert.ok(!telegram.sent.some((m) => m.text.includes('🏁')), 'not finished')
   await conv.handleCallback(buttons[1].callback_data)
   await sleep(5)
-  assert.deepEqual(calls.launch.at(-1), { id: 's1', workflowId: 'default', resumeFrom: 'work_location', stepOutput: { a: '1' }, userChoice: 'Start a new workspace' })
-  assert.ok(telegram.sent.some((m) => m.text.includes('Build & Verify · Start a new workspace reprend')), JSON.stringify(telegram.sent.map((m) => m.text)))
+  assert.deepEqual(calls.launch.at(-1), {
+    id: 's1',
+    workflowId: 'default',
+    resumeFrom: 'work_location',
+    stepOutput: { a: '1' },
+    userChoice: 'Start a new workspace',
+  })
+  assert.ok(
+    telegram.sent.some((m) => m.text.includes('Build & Verify · Start a new workspace reprend')),
+    JSON.stringify(telegram.sent.map((m) => m.text)),
+  )
   assert.equal(conv.isTurnRunning(), true)
   // The same button again: expired.
   await conv.handleCallback(buttons[0].callback_data)
@@ -5323,15 +7435,25 @@ test('a workflow paused on a step waiting for the user shows its choices, and a 
 })
 
 test('a paused workflow without choices offers to continue it', async () => {
-  const { conv, telegram, calls } = criteriaConv({ detail: { activeWorkflowExecution: { ...WAITING_EXEC, pendingChoices: [], currentStepName: 'Review' } } })
+  const { conv, telegram, calls } = criteriaConv({
+    detail: { activeWorkflowExecution: { ...WAITING_EXEC, pendingChoices: [], currentStepName: 'Review' } },
+  })
   await conv.handleText('/criteria')
   const prompt = telegram.sent.at(-1)
   const [button] = keyboardOf(prompt)
   assert.equal(button.text, '▶ Continuer Build & Verify (Review)')
-  assert.ok(!keyboardOf(telegram.sent.at(-2)).some((b) => b.text.startsWith('▶ Build')), 'no new launch while one is paused')
+  assert.ok(
+    !keyboardOf(telegram.sent.at(-2)).some((b) => b.text.startsWith('▶ Build')),
+    'no new launch while one is paused',
+  )
   await conv.handleCallback(button.callback_data)
   await sleep(5)
-  assert.deepEqual(calls.launch.at(-1), { id: 's1', workflowId: 'default', resumeFrom: 'work_location', stepOutput: { a: '1' } })
+  assert.deepEqual(calls.launch.at(-1), {
+    id: 's1',
+    workflowId: 'default',
+    resumeFrom: 'work_location',
+    stepOutput: { a: '1' },
+  })
   conv.stopTurn()
 })
 
@@ -5361,18 +7483,35 @@ test('a workflow whose end was missed ends when OpenFox says it no longer runs, 
 // The web UI's "Add criteria" command: the agent adds the criteria it proposed.
 // ---------------------------------------------------------------------------
 
-const ADD_CRITERIA_CMD = { metadata: { id: 'add-criteria', name: 'Add criteria' }, prompt: 'Add the acceptance criteria you proposed using the `session_metadata` tool with the `criteria` key' }
+const ADD_CRITERIA_CMD = {
+  metadata: { id: 'add-criteria', name: 'Add criteria' },
+  prompt: 'Add the acceptance criteria you proposed using the `session_metadata` tool with the `criteria` key',
+}
 
-function commandConv({ session = criteriaSession({ mode: 'planner', metadataEntries: {} }), command = ADD_CRITERIA_CMD, rest = {} } = {}) {
+function commandConv({
+  session = criteriaSession({ mode: 'planner', metadataEntries: {} }),
+  command = ADD_CRITERIA_CMD,
+  rest = {},
+} = {}) {
   const sentMessages = []
   const commands = []
   const modes = []
   const c = criteriaConv({
     session,
     rest: {
-      async getCommand(id, workdir) { commands.push({ id, workdir }); return command },
-      async sendMessage(id, content, attachments, opts) { sentMessages.push({ id, content, attachments, opts }); return {} },
-      async setSessionMode(id, mode) { modes.push({ id, mode }); session.mode = mode; return session },
+      async getCommand(id, workdir) {
+        commands.push({ id, workdir })
+        return command
+      },
+      async sendMessage(id, content, attachments, opts) {
+        sentMessages.push({ id, content, attachments, opts })
+        return {}
+      },
+      async setSessionMode(id, mode) {
+        modes.push({ id, mode })
+        session.mode = mode
+        return session
+      },
       ...rest,
     },
   })
@@ -5381,7 +7520,13 @@ function commandConv({ session = criteriaSession({ mode: 'planner', metadataEntr
 
 test('OpenFoxRestClient.getCommand reads a command of the workdir; sendMessage can mark a message as a command', async () => {
   const calls = []
-  const client = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl: async (url, opts) => { calls.push([String(url), opts]); return { status: 200, json: async () => ADD_CRITERIA_CMD } } })
+  const client = new OpenFoxRestClient({
+    baseUrl: 'http://x',
+    fetchImpl: async (url, opts) => {
+      calls.push([String(url), opts])
+      return { status: 200, json: async () => ADD_CRITERIA_CMD }
+    },
+  })
   assert.deepEqual(await client.getCommand('add-criteria', '/home/me/p'), ADD_CRITERIA_CMD)
   assert.equal(calls[0][0], 'http://x/api/commands/add-criteria?workdir=%2Fhome%2Fme%2Fp')
   await client.sendMessage('s1', 'go', undefined, { messageKind: 'command' })
@@ -5413,7 +7558,10 @@ test('the "Add the proposed criteria" button sends the add-criteria command to t
   // The agent adds the criteria, then ends its turn.
   session.metadataEntries = { criteria: [{ id: '0', description: 'Le script existe', status: 'pending' }] }
   const ev = subs.at(-1).onEvent
-  ev({ type: 'chat.tool_call', payload: { callId: 'm1', tool: 'session_metadata', args: { action: 'add', key: 'criteria' } } })
+  ev({
+    type: 'chat.tool_call',
+    payload: { callId: 'm1', tool: 'session_metadata', args: { action: 'add', key: 'criteria' } },
+  })
   ev({ type: 'chat.tool_result', payload: { callId: 'm1', result: { success: true } } })
   ev({ type: 'chat.delta', payload: { messageId: 'a1', content: 'Critères ajoutés.' } })
   ev({ type: 'chat.done', payload: { messageId: 'a1', reason: 'complete' } })
@@ -5425,7 +7573,9 @@ test('the "Add the proposed criteria" button sends the add-criteria command to t
 })
 
 test('a command with its own agent switches the session to it first, as the web UI does', async () => {
-  const { conv, modes, sentMessages } = commandConv({ command: { metadata: { id: 'add-criteria', name: 'Add criteria', agentMode: 'builder' }, prompt: 'do it' } })
+  const { conv, modes, sentMessages } = commandConv({
+    command: { metadata: { id: 'add-criteria', name: 'Add criteria', agentMode: 'builder' }, prompt: 'do it' },
+  })
   await conv.handleCallback('crit:agent')
   await sleep(5)
   assert.deepEqual(modes, [{ id: 's1', mode: 'builder' }])
@@ -5448,7 +7598,15 @@ test('the "Add the proposed criteria" button while a turn runs: the command goes
 })
 
 test('the "Add the proposed criteria" button when OpenFox has no such command says so', async () => {
-  const { conv, telegram, sentMessages } = commandConv({ rest: { async getCommand() { const e = new Error('OpenFox 404: Command not found'); e.status = 404; throw e } } })
+  const { conv, telegram, sentMessages } = commandConv({
+    rest: {
+      async getCommand() {
+        const e = new Error('OpenFox 404: Command not found')
+        e.status = 404
+        throw e
+      },
+    },
+  })
   await conv.handleCallback('crit:agent')
   await sleep(5)
   assert.equal(sentMessages.length, 0)
@@ -5476,20 +7634,54 @@ test('a new criteria list removes the buttons of the previous one (they have exp
   await conv.handleText('/criteria')
   const first = 100 + telegram.sent.length - 1
   await conv.handleText('/criteria')
-  assert.ok(telegram.edits.some((e) => e.messageId === first && e.markup?.inline_keyboard?.length === 0), JSON.stringify(telegram.edits))
+  assert.ok(
+    telegram.edits.some((e) => e.messageId === first && e.markup?.inline_keyboard?.length === 0),
+    JSON.stringify(telegram.edits),
+  )
   assert.ok(!telegram.edits.some((e) => e.text !== undefined), 'the text is not edited')
 })
 
-for (const data of ['crit:close', 'crit:view', 'crit:add', 'crit:agent', 'wfl:1:0', 'wfs:1:0', 'wfg:1:0:0', 'wfc:1:0']) {
+for (const data of [
+  'crit:close',
+  'crit:view',
+  'crit:add',
+  'crit:agent',
+  'wfl:1:0',
+  'wfs:1:0',
+  'wfg:1:0:0',
+  'wfc:1:0',
+]) {
   test(`runtime: a click on ${data} removes the buttons and keeps the message`, async () => {
     const telegram = fakeTelegram()
     telegram.removed = []
     telegram.deleted = []
-    telegram.editMessageReplyMarkup = async (chatId, messageId) => { telegram.removed.push(messageId) }
-    telegram.deleteMessage = async (chatId, messageId) => { telegram.deleted.push(messageId) }
-    const r = createRuntime({ telegram, rest: runtimeRest({ async getSessionDetail() { return { session: { id: 's1' } } } }), subscribe: fakeSubscribe().subscribe, logger: noopLogger, auth: { userId: 42 } })
+    telegram.editMessageReplyMarkup = async (chatId, messageId) => {
+      telegram.removed.push(messageId)
+    }
+    telegram.deleteMessage = async (chatId, messageId) => {
+      telegram.deleted.push(messageId)
+    }
+    const r = createRuntime({
+      telegram,
+      rest: runtimeRest({
+        async getSessionDetail() {
+          return { session: { id: 's1' } }
+        },
+      }),
+      subscribe: fakeSubscribe().subscribe,
+      logger: noopLogger,
+      auth: { userId: 42 },
+    })
     r.start()
-    telegram._push({ update_id: 1, callback_query: { id: 'cb', from: { id: 42 }, message: { message_id: 500, chat: { id: 101, type: 'private' } }, data } })
+    telegram._push({
+      update_id: 1,
+      callback_query: {
+        id: 'cb',
+        from: { id: 42 },
+        message: { message_id: 500, chat: { id: 101, type: 'private' } },
+        data,
+      },
+    })
     assert.ok(await until(() => telegram.removed.includes(500)), `buttons of ${data} not removed`)
     r.stop()
     assert.deepEqual(telegram.deleted, [])
@@ -5500,27 +7692,70 @@ for (const data of ['crit:close', 'crit:view', 'crit:add', 'crit:agent', 'wfl:1:
 // End of a workflow: OpenFox's summary card (task-completed), not the criteria list.
 // ---------------------------------------------------------------------------
 
-const TASK_DATA = { summary: null, iterations: 9, totalTimeSeconds: 458.2, totalToolCalls: 108, totalTokensGenerated: 37300, avgGenerationSpeed: 160.1, criteria: [], workflowName: 'Build & Verify', workflowId: 'default' }
+const TASK_DATA = {
+  summary: null,
+  iterations: 9,
+  totalTimeSeconds: 458.2,
+  totalToolCalls: 108,
+  totalTokensGenerated: 37300,
+  avgGenerationSpeed: 160.1,
+  criteria: [],
+  workflowName: 'Build & Verify',
+  workflowId: 'default',
+}
 const taskCompletedEvent = (data = TASK_DATA) => ({
   type: 'chat.message',
-  payload: { message: { id: 'tc1', role: 'user', messageKind: 'task-completed', isSystemGenerated: true, content: JSON.stringify(data) } },
+  payload: {
+    message: {
+      id: 'tc1',
+      role: 'user',
+      messageKind: 'task-completed',
+      isSystemGenerated: true,
+      content: JSON.stringify(data),
+    },
+  },
 })
 
 test('workflowSummary: the web UI card as a message, in French and English', () => {
-  assert.equal(workflowSummary(TASK_DATA, 'fr'), "🏁 Build & Verify terminé\n9 itérations · 7 min 38 s · 108 appels d'outils · 37,3k tokens · 160,1 tok/s")
-  assert.equal(workflowSummary(TASK_DATA, 'en'), '🏁 Build & Verify finished\n9 iterations · 7m 38s · 108 tool calls · 37.3k tokens · 160.1 tok/s')
   assert.equal(
-    workflowSummary({ ...TASK_DATA, iterations: 1, totalTimeSeconds: 3725, totalToolCalls: 1, totalTokensGenerated: 2_500_000, avgGenerationSpeed: 0 }, 'fr'),
+    workflowSummary(TASK_DATA, 'fr'),
+    "🏁 Build & Verify terminé\n9 itérations · 7 min 38 s · 108 appels d'outils · 37,3k tokens · 160,1 tok/s",
+  )
+  assert.equal(
+    workflowSummary(TASK_DATA, 'en'),
+    '🏁 Build & Verify finished\n9 iterations · 7m 38s · 108 tool calls · 37.3k tokens · 160.1 tok/s',
+  )
+  assert.equal(
+    workflowSummary(
+      {
+        ...TASK_DATA,
+        iterations: 1,
+        totalTimeSeconds: 3725,
+        totalToolCalls: 1,
+        totalTokensGenerated: 2_500_000,
+        avgGenerationSpeed: 0,
+      },
+      'fr',
+    ),
     "🏁 Build & Verify terminé\n1 itération · 1 h 2 min 5 s · 1 appel d'outil · 2,5M tokens · — tok/s",
   )
-  assert.equal(workflowSummary({ ...TASK_DATA, totalTimeSeconds: 42, totalTokensGenerated: 950 }, 'en').split('\n')[1], '9 iterations · 42s · 108 tool calls · 950 tokens · 160.1 tok/s')
+  assert.equal(
+    workflowSummary({ ...TASK_DATA, totalTimeSeconds: 42, totalTokensGenerated: 950 }, 'en').split('\n')[1],
+    '9 iterations · 42s · 108 tool calls · 950 tokens · 160.1 tok/s',
+  )
   assert.equal(workflowSummary(null, 'fr', 'Build & Verify'), '🏁 Build & Verify terminé')
 })
 
 test('criteriaCountLine counts the criteria by state, only the states present', () => {
   const c = (status) => ({ id: status, description: 'x', status })
-  assert.equal(criteriaCountLine([c('passed'), c('done'), c('failed')], 'fr'), '📋 Critères : ✅ 2 validés · ❌ 1 échoué')
-  assert.equal(criteriaCountLine([c('pending'), c('completed'), c('in_progress')], 'en'), '📋 Criteria: ☑️ 1 completed · 🔄 1 in progress · ⏳ 1 pending')
+  assert.equal(
+    criteriaCountLine([c('passed'), c('done'), c('failed')], 'fr'),
+    '📋 Critères : ✅ 2 validés · ❌ 1 échoué',
+  )
+  assert.equal(
+    criteriaCountLine([c('pending'), c('completed'), c('in_progress')], 'en'),
+    '📋 Criteria: ☑️ 1 completed · 🔄 1 in progress · ⏳ 1 pending',
+  )
   assert.equal(criteriaCountLine([], 'fr'), null)
 })
 
@@ -5529,19 +7764,25 @@ test('the end of a workflow started here: the summary card and the criteria coun
   await launchFrom(conv, telegram)
   const ev = subs.at(-1).onEvent
   ev({ type: 'session.running', payload: { isRunning: true } })
-  ev({ type: 'chat.delta', payload: { messageId: 's1', content: 'Résumé de l\'agent.' } })
+  ev({ type: 'chat.delta', payload: { messageId: 's1', content: "Résumé de l'agent." } })
   ev({ type: 'chat.done', payload: { messageId: 's1', reason: 'step_done' } })
   ev(taskCompletedEvent())
   ev({ type: 'session.running', payload: { isRunning: false } })
   await sleep(10)
   const end = telegram.sent.at(-1)
-  assert.equal(end.text, "🏁 Build & Verify terminé\n9 itérations · 7 min 38 s · 108 appels d'outils · 37,3k tokens · 160,1 tok/s\n📋 Critères : ✅ 1 validé · ⏳ 1 en attente")
+  assert.equal(
+    end.text,
+    "🏁 Build & Verify terminé\n9 itérations · 7 min 38 s · 108 appels d'outils · 37,3k tokens · 160,1 tok/s\n📋 Critères : ✅ 1 validé · ⏳ 1 en attente",
+  )
   assert.deepEqual(keyboardOf(end), [], 'no buttons under the summary')
   assert.ok(!telegram.sent.some((m) => m.text.includes('"iterations"')), 'the JSON of the card never reaches Telegram')
 })
 
 test('the end of a workflow with no criterion: the summary alone', async () => {
-  const { conv, telegram, subs } = criteriaConv({ session: criteriaSession({ metadataEntries: {} }), workflows: [BUILD_WF] })
+  const { conv, telegram, subs } = criteriaConv({
+    session: criteriaSession({ metadataEntries: {} }),
+    workflows: [BUILD_WF],
+  })
   conv.state.sessionId = 's1'
   await conv.startWorkflow('s1', { workflowId: 'default', scope: 'builtin', label: 'Build & Verify' })
   await sleep(5)
@@ -5549,7 +7790,10 @@ test('the end of a workflow with no criterion: the summary alone', async () => {
   ev(taskCompletedEvent())
   ev({ type: 'session.running', payload: { isRunning: false } })
   await sleep(10)
-  assert.equal(telegram.sent.at(-1).text, "🏁 Build & Verify terminé\n9 itérations · 7 min 38 s · 108 appels d'outils · 37,3k tokens · 160,1 tok/s")
+  assert.equal(
+    telegram.sent.at(-1).text,
+    "🏁 Build & Verify terminé\n9 itérations · 7 min 38 s · 108 appels d'outils · 37,3k tokens · 160,1 tok/s",
+  )
 })
 
 test('follow: the summary card of a workflow started from OpenFox is sent too', async () => {
@@ -5561,7 +7805,10 @@ test('follow: the summary card of a workflow started from OpenFox is sent too', 
   await sleep(20)
   const summary = c.telegram.sent.find((m) => m.text.startsWith('🏁'))
   assert.ok(summary, JSON.stringify(c.telegram.sent.map((m) => m.text)))
-  assert.ok(summary.text.includes('9 itérations') && summary.text.includes('📋 Critères : ✅ 1 validé · ⏳ 1 en attente'), summary.text)
+  assert.ok(
+    summary.text.includes('9 itérations') && summary.text.includes('📋 Critères : ✅ 1 validé · ⏳ 1 en attente'),
+    summary.text,
+  )
   assert.deepEqual(keyboardOf(summary), [])
 })
 
@@ -5569,12 +7816,15 @@ test('a task-completed card that cannot be read is ignored', async () => {
   const c = criteriaConv()
   c.conv.follow = () => true
   c.conv.syncWatcher()
-  c.open()[0].onEvent({ type: 'chat.message', payload: { message: { id: 'x', role: 'user', messageKind: 'task-completed', content: '{pas du json' } } })
+  c.open()[0].onEvent({
+    type: 'chat.message',
+    payload: { message: { id: 'x', role: 'user', messageKind: 'task-completed', content: '{pas du json' } },
+  })
   await sleep(10)
   assert.ok(!c.telegram.sent.some((m) => m.text.startsWith('🏁')))
 })
 
-test('createWsSubscribe forwards only the events of its session (OpenFox sends every session\'s events)', () => {
+test("createWsSubscribe forwards only the events of its session (OpenFox sends every session's events)", () => {
   const { FakeWS, sockets } = fakeWebSocketClass()
   const original = globalThis.WebSocket
   globalThis.WebSocket = FakeWS
@@ -5583,7 +7833,9 @@ test('createWsSubscribe forwards only the events of its session (OpenFox sends e
     createWsSubscribe('http://127.0.0.1:10369', noopLogger)('s1', (m) => got.push(m.payload.content))
     const ws = sockets[0]
     ws._emit('message', { data: JSON.stringify({ type: 'chat.delta', sessionId: 's1', payload: { content: 'mine' } }) })
-    ws._emit('message', { data: JSON.stringify({ type: 'chat.delta', sessionId: 'other', payload: { content: 'other session' } }) })
+    ws._emit('message', {
+      data: JSON.stringify({ type: 'chat.delta', sessionId: 'other', payload: { content: 'other session' } }),
+    })
     ws._emit('message', { data: JSON.stringify({ type: 'chat.delta', payload: { content: 'no session id' } }) })
     assert.deepEqual(got, ['mine', 'no session id'])
   } finally {
@@ -5594,18 +7846,41 @@ test('createWsSubscribe forwards only the events of its session (OpenFox sends e
 test('the end of a workflow: a card that arrives after the end (OpenFox sends the end first) is read from the session', async () => {
   const detail = { activeWorkflowExecution: null, messages: [] }
   const { conv, telegram, subs } = criteriaConv({ detail })
-  const old = { id: 'old', role: 'user', messageKind: 'task-completed', timestamp: new Date(Date.now() - 60_000).toISOString(), content: JSON.stringify({ ...TASK_DATA, iterations: 99 }) }
+  const old = {
+    id: 'old',
+    role: 'user',
+    messageKind: 'task-completed',
+    timestamp: new Date(Date.now() - 60_000).toISOString(),
+    content: JSON.stringify({ ...TASK_DATA, iterations: 99 }),
+  }
   detail.messages.push(old)
   await launchFrom(conv, telegram)
-  detail.messages.push({ id: 'new', role: 'user', messageKind: 'task-completed', timestamp: new Date().toISOString(), content: JSON.stringify(TASK_DATA) })
+  detail.messages.push({
+    id: 'new',
+    role: 'user',
+    messageKind: 'task-completed',
+    timestamp: new Date().toISOString(),
+    content: JSON.stringify(TASK_DATA),
+  })
   subs.at(-1).onEvent({ type: 'session.running', payload: { isRunning: false } })
   await sleep(10)
   const end = telegram.sent.at(-1)
-  assert.ok(end.text.startsWith("🏁 Build & Verify terminé\n9 itérations · 7 min 38 s"), end.text)
+  assert.ok(end.text.startsWith('🏁 Build & Verify terminé\n9 itérations · 7 min 38 s'), end.text)
 })
 
 test('the end of a workflow: a card from an earlier run is not taken for this one', async () => {
-  const detail = { activeWorkflowExecution: null, messages: [{ id: 'old', role: 'user', messageKind: 'task-completed', timestamp: new Date(Date.now() - 60_000).toISOString(), content: JSON.stringify(TASK_DATA) }] }
+  const detail = {
+    activeWorkflowExecution: null,
+    messages: [
+      {
+        id: 'old',
+        role: 'user',
+        messageKind: 'task-completed',
+        timestamp: new Date(Date.now() - 60_000).toISOString(),
+        content: JSON.stringify(TASK_DATA),
+      },
+    ],
+  }
   const { conv, telegram, subs } = criteriaConv({ detail })
   await launchFrom(conv, telegram)
   subs.at(-1).onEvent({ type: 'session.running', payload: { isRunning: false } })
@@ -5706,7 +7981,10 @@ test('/commit and /push send a ready-made instruction to the agent', async () =>
   await conv.handleText('/commit Fix the "login" form')
   await conv.handleText('/push')
   assert.match(forwarded[0], /^Commit the current changes with a clear commit message .*Do not push\.$/)
-  assert.equal(forwarded[1], 'Commit the current changes with this commit message: "Fix the \\"login\\" form". Do not push.')
+  assert.equal(
+    forwarded[1],
+    'Commit the current changes with this commit message: "Fix the \\"login\\" form". Do not push.',
+  )
   assert.equal(forwarded[2], 'Push the current branch to its remote.')
 })
 
@@ -5737,7 +8015,10 @@ test('the REST client calls the session branch routes of OpenFox', async () => {
   const requests = []
   const fetchImpl = async (url, init) => {
     requests.push({ url, method: init.method, body: init.body ? JSON.parse(init.body) : undefined })
-    return { status: 200, json: async () => (url.endsWith('/branches') ? { branches: BRANCHES, defaultBranch: 'main' } : { ok: true }) }
+    return {
+      status: 200,
+      json: async () => (url.endsWith('/branches') ? { branches: BRANCHES, defaultBranch: 'main' } : { ok: true }),
+    }
   }
   const rest = new OpenFoxRestClient({ baseUrl: 'http://x', fetchImpl })
   assert.deepEqual(await rest.listBranches('s 1'), { branches: BRANCHES, defaultBranch: 'main' })

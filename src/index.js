@@ -77,9 +77,10 @@ const MESSAGES = {
     night_enabled: 'activé',
     night_disabled: 'désactivé',
     night_on: "🌙 Mode nuit activé : l'agent agit sans demander d'autorisation.",
-    night_off: '☀️ Mode nuit désactivé : l\'agent demande les autorisations.',
+    night_off: "☀️ Mode nuit désactivé : l'agent demande les autorisations.",
     night_active_note: "🌙 Mode nuit actif : l'agent agit sans demander d'autorisation.",
-    status: '📁 Projet : {project}\n💬 Session : {session}\n🌿 Branche : {branch}\n🤖 Agent : {mode}\n🔤 Modèle : {model}\n🌙 Mode nuit : {night}\n⏳ Agent : {activity}\n🧠 Contexte : {context}',
+    status:
+      '📁 Projet : {project}\n💬 Session : {session}\n🌿 Branche : {branch}\n🤖 Agent : {mode}\n🔤 Modèle : {model}\n🌙 Mode nuit : {night}\n⏳ Agent : {activity}\n🧠 Contexte : {context}',
     status_running: 'en cours',
     status_idle: 'au repos',
     answer_sent: '✅ Réponse envoyée.',
@@ -87,7 +88,8 @@ const MESSAGES = {
     file_too_big: '⚠️ Fichier trop volumineux (20 Mo maximum).',
     file_unsupported: '⚠️ Type de fichier non pris en charge : images, PDF ou fichiers texte.',
     question_expired: '⚠️ Cette question a expiré.',
-    question_gone_forward: "ℹ️ Cette question n'attend plus de réponse (répondue ailleurs ou expirée) : ton message est envoyé à l'agent.",
+    question_gone_forward:
+      "ℹ️ Cette question n'attend plus de réponse (répondue ailleurs ou expirée) : ton message est envoyé à l'agent.",
     yes: 'Oui',
     no: 'Non',
     usage_new: 'Usage : /new <nom>',
@@ -150,8 +152,9 @@ const MESSAGES = {
     history_header: '📜 Historique :',
     history_you: '👤 Vous :',
     history_agent: '🤖 Agent :',
-    night_unreadable: "⚠️ Impossible de lire le mode nuit de la session, réessayez.",
-    invalid_project_name: 'Nom de projet invalide : lettres sans accents, chiffres, points, tirets, soulignés et espaces seulement.',
+    night_unreadable: '⚠️ Impossible de lire le mode nuit de la session, réessayez.',
+    invalid_project_name:
+      'Nom de projet invalide : lettres sans accents, chiffres, points, tirets, soulignés et espaces seulement.',
     model_choose: 'Choisis un modèle :',
     model_set: 'Modèle défini sur "{model}" pour la session « {title} ».',
     model_default: 'modèle par défaut',
@@ -175,15 +178,16 @@ const MESSAGES = {
     btn_criteria_view: '📋 Voir les critères',
     btn_criteria_agent: '🤖 Ajouter les critères proposés',
     btn_criteria_close: '✖ Annuler',
-    command_sent: '🤖 Commande envoyée à l\'agent : {name}.',
+    command_sent: "🤖 Commande envoyée à l'agent : {name}.",
     command_failed: '⚠️ Commande impossible : {err}',
-    criteria_add_prompt: '✏️ Envoie le critère à ajouter (un par ligne pour en ajouter plusieurs). Une commande annule.',
+    criteria_add_prompt:
+      '✏️ Envoie le critère à ajouter (un par ligne pour en ajouter plusieurs). Une commande annule.',
     criteria_added_one: '✅ 1 critère ajouté.',
     criteria_added: '✅ {n} critères ajoutés.',
     criteria_add_failed: '⚠️ Ajout impossible : {err}',
     build_offer_one: '📋 1 critère en attente : lancer le build ?',
     build_offer: '📋 {n} critères en attente : lancer le build ?',
-    workflow_params_hidden: 'Les workflows à paramètres se lancent depuis l\'interface web.',
+    workflow_params_hidden: "Les workflows à paramètres se lancent depuis l'interface web.",
     workflow_steps: '{name} : le workflow complet, ou une seule de ses étapes ?',
     btn_workflow_full: 'Workflow complet',
     workflow_started: '▶ {name} lancé.',
@@ -207,7 +211,8 @@ const MESSAGES = {
     night_on: '🌙 Night mode on: the agent acts without asking for permission.',
     night_off: '☀️ Night mode off: the agent asks for permission.',
     night_active_note: '🌙 Night mode on: the agent acts without asking for permission.',
-    status: '📁 Project: {project}\n💬 Session: {session}\n🌿 Branch: {branch}\n🤖 Agent: {mode}\n🔤 Model: {model}\n🌙 Night mode: {night}\n⏳ Agent: {activity}\n🧠 Context: {context}',
+    status:
+      '📁 Project: {project}\n💬 Session: {session}\n🌿 Branch: {branch}\n🤖 Agent: {mode}\n🔤 Model: {model}\n🌙 Night mode: {night}\n⏳ Agent: {activity}\n🧠 Context: {context}',
     status_running: 'working',
     status_idle: 'idle',
     answer_sent: '✅ Answer sent.',
@@ -215,7 +220,8 @@ const MESSAGES = {
     file_too_big: '⚠️ File too big (20 MB maximum).',
     file_unsupported: '⚠️ Unsupported file type: images, PDFs or text files.',
     question_expired: '⚠️ This question has expired.',
-    question_gone_forward: 'ℹ️ This question is no longer waiting for an answer (answered elsewhere or expired): your message goes to the agent.',
+    question_gone_forward:
+      'ℹ️ This question is no longer waiting for an answer (answered elsewhere or expired): your message goes to the agent.',
     yes: 'Yes',
     no: 'No',
     usage_new: 'Usage: /new <name>',
@@ -279,7 +285,8 @@ const MESSAGES = {
     history_you: '👤 You:',
     history_agent: '🤖 Agent:',
     night_unreadable: "⚠️ Could not read the session's night mode, try again.",
-    invalid_project_name: 'Invalid project name: letters without accents, digits, dots, dashes, underscores and spaces only.',
+    invalid_project_name:
+      'Invalid project name: letters without accents, digits, dots, dashes, underscores and spaces only.',
     model_choose: 'Pick a model:',
     model_set: 'Model set to "{model}" for session "{title}".',
     model_default: 'default model',
@@ -357,7 +364,11 @@ const noopLogger = { debug() {}, info() {}, warn() {}, error() {} }
 // ---------------------------------------------------------------------------
 export function cleanBotToken(token) {
   if (typeof token !== 'string') return ''
-  return token.trim().replace(/^["']+/, '').replace(/["']+$/, '').trim()
+  return token
+    .trim()
+    .replace(/^["']+/, '')
+    .replace(/["']+$/, '')
+    .trim()
 }
 
 // ---------------------------------------------------------------------------
@@ -382,7 +393,10 @@ export const KEYS = { start: '▶️ start', stop: '⏹ stop', agents: '🤖 age
 // Buttons of the projects, sessions and agents lists (not of a question or a confirmation).
 function isListChoice(data) {
   const d = String(data)
-  return /^(proj|sess|agent|prv|mdl|mpg|mpb|mdf|mcx):/.test(d) || ['new_proj', 'new_sess', 'reset', 'night:toggle'].includes(d)
+  return (
+    /^(proj|sess|agent|prv|mdl|mpg|mpb|mdf|mcx):/.test(d) ||
+    ['new_proj', 'new_sess', 'reset', 'night:toggle'].includes(d)
+  )
 }
 
 // Model lists: models per page, and how long an open list captures typed
@@ -670,7 +684,13 @@ function fileOf(msg) {
     return { fileId: p.file_id, filename: 'photo.jpg', mimeType: 'image/jpeg', size: p.file_size ?? 0 }
   }
   const d = msg.document
-  if (d) return { fileId: d.file_id, filename: d.file_name ?? 'file', mimeType: d.mime_type ?? 'application/octet-stream', size: d.file_size ?? 0 }
+  if (d)
+    return {
+      fileId: d.file_id,
+      filename: d.file_name ?? 'file',
+      mimeType: d.mime_type ?? 'application/octet-stream',
+      size: d.file_size ?? 0,
+    }
   return null
 }
 
@@ -678,7 +698,11 @@ export const MAX_FILE_BYTES = 20 * 1024 * 1024
 const DATA_URL_TYPES = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/
 
 export function toAttachment({ bytes, filename, mimeType }) {
-  const base = { id: `tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, filename, size: bytes.length }
+  const base = {
+    id: `tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    filename,
+    size: bytes.length,
+  }
   if (DATA_URL_TYPES.test(mimeType)) {
     return { ...base, mimeType, data: `data:${mimeType};base64,${Buffer.from(bytes).toString('base64')}` }
   }
@@ -691,7 +715,8 @@ export function toAttachment({ bytes, filename, mimeType }) {
     return null
   }
   if (text.includes('\u0000')) return null
-  const textType = mimeType?.startsWith('text/') || /^application\/(json|xml|javascript|x-sh|x-yaml|toml)$/.test(mimeType ?? '')
+  const textType =
+    mimeType?.startsWith('text/') || /^application\/(json|xml|javascript|x-sh|x-yaml|toml)$/.test(mimeType ?? '')
   return { ...base, mimeType: textType ? mimeType : 'text/plain', data: text }
 }
 
@@ -778,10 +803,12 @@ export class OpenFoxRestClient {
   }
 
   async setSessionMode(sessionId, mode) {
-    return (await this._request(`/api/sessions/${encodeURIComponent(sessionId)}/mode`, {
-      method: 'PUT',
-      body: { mode },
-    })).session
+    return (
+      await this._request(`/api/sessions/${encodeURIComponent(sessionId)}/mode`, {
+        method: 'PUT',
+        body: { mode },
+      })
+    ).session
   }
 
   // Night mode: the agent acts without asking for permission.
@@ -821,7 +848,10 @@ export class OpenFoxRestClient {
   }
 
   async checkoutBranch(sessionId, branch) {
-    return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/checkout`, { method: 'POST', body: { branch } })
+    return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/checkout`, {
+      method: 'POST',
+      body: { branch },
+    })
   }
 
   // Without sourceBranch OpenFox starts from the default branch; /branch new starts from the current one.
@@ -844,15 +874,19 @@ export class OpenFoxRestClient {
   }
 
   async setSessionProvider(sessionId, providerId, model) {
-    return (await this._request(`/api/sessions/${encodeURIComponent(sessionId)}/provider`, {
-      method: 'POST',
-      body: { providerId, model },
-    })).session
+    return (
+      await this._request(`/api/sessions/${encodeURIComponent(sessionId)}/provider`, {
+        method: 'POST',
+        body: { providerId, model },
+      })
+    ).session
   }
 
   /** The workflows of a workdir: built-in, then the user's, then the project's (as the web UI lists them). */
   async listWorkflows(workdir) {
-    const data = await this._request(workdir ? `/api/workflows?workdir=${encodeURIComponent(workdir)}` : '/api/workflows')
+    const data = await this._request(
+      workdir ? `/api/workflows?workdir=${encodeURIComponent(workdir)}` : '/api/workflows',
+    )
     return [...(data.defaults ?? []), ...(data.userItems ?? []), ...(data.projectItems ?? [])]
   }
 
@@ -887,7 +921,10 @@ export class OpenFoxRestClient {
         } catch {}
         fn(value)
       }
-      const timer = setTimeout(() => settle(reject, new Error('OpenFox: no answer to the workflow launch')), this.requestTimeoutMs)
+      const timer = setTimeout(
+        () => settle(reject, new Error('OpenFox: no answer to the workflow launch')),
+        this.requestTimeoutMs,
+      )
       try {
         ws = new WS(wsUrl(this.baseUrl))
       } catch (e) {
@@ -920,7 +957,8 @@ export class OpenFoxRestClient {
         else if (msg.type === 'queue.state') settle(resolve, { status: 'queued' })
         else if (msg.type === 'error') settle(reject, new Error(msg.payload?.message ?? 'workflow launch refused'))
       })
-      const dropped = () => settle(reject, new Error('OpenFox: connection closed before the workflow launch was confirmed'))
+      const dropped = () =>
+        settle(reject, new Error('OpenFox: connection closed before the workflow launch was confirmed'))
       ws.addEventListener('close', dropped)
       ws.addEventListener('error', dropped)
     })
@@ -1051,7 +1089,20 @@ export class TelegramClient {
 // Conversation — per-chat state machine + turn runner.
 // ---------------------------------------------------------------------------
 export class Conversation {
-  constructor({ chatId, telegram, rest, subscribe, logger, typingIntervalMs, turnTimeoutMs, timer, historyCount, historyChars, storage, follow } = {}) {
+  constructor({
+    chatId,
+    telegram,
+    rest,
+    subscribe,
+    logger,
+    typingIntervalMs,
+    turnTimeoutMs,
+    timer,
+    historyCount,
+    historyChars,
+    storage,
+    follow,
+  } = {}) {
     this.chatId = chatId
     this.telegram = telegram
     this.rest = rest
@@ -1384,10 +1435,20 @@ export class Conversation {
       if (this.state.pendingPathConfirms) {
         for (const [callId, entry] of this.state.pendingPathConfirms) {
           if (entry.sessionId === sessionId) {
-            this.logger.debug('telegram: finish() removing path confirmation buttons', { callId, messageId: entry.messageId })
+            this.logger.debug('telegram: finish() removing path confirmation buttons', {
+              callId,
+              messageId: entry.messageId,
+            })
             if (entry.messageId) {
-              void this.telegram.editMessageReplyMarkup(this.chatId, entry.messageId, { inline_keyboard: [] })
-                .catch((e) => this.logger.warn('telegram: editMessageReplyMarkup failed', { callId, messageId: entry.messageId, error: e?.message }))
+              void this.telegram
+                .editMessageReplyMarkup(this.chatId, entry.messageId, { inline_keyboard: [] })
+                .catch((e) =>
+                  this.logger.warn('telegram: editMessageReplyMarkup failed', {
+                    callId,
+                    messageId: entry.messageId,
+                    error: e?.message,
+                  }),
+                )
             }
             this.state.pendingPathConfirms.delete(callId)
           }
@@ -1409,96 +1470,100 @@ export class Conversation {
     const ready = new Promise((resolve) => {
       resolveReady = resolve
     })
-    cleanup = this.subscribe(sessionId, (msg) => {
-      if (finished) return
-      this._markSeen(msg.payload)
-      armWatchdog()
-      if (msg.type === 'session.running') {
-        if (msg.payload?.isRunning) sawRunning = true
-        else if (launch && sawRunning) finish('done')
-        return
-      }
-      if (msg.type !== 'chat.thinking') sawRunning = true
-      if (msg.type === 'chat.delta') {
-        if (msg.payload?.subAgentType) return
-        const id = msg.payload.messageId
-        deltas.set(id, (deltas.get(id) ?? '') + msg.payload.content)
-      } else if (msg.type === 'chat.message') {
-        const m = msg.payload?.message
-        taskCompleted = taskCompletedOf(msg.payload) ?? taskCompleted
-        if (m?.isCompactionSummary && !m.subAgentType) compactionSummaryId = m.id
-        if (m?.role === 'assistant' && typeof m.content === 'string') {
-          fallback.set(m.id ?? 'm', m.content)
+    cleanup = this.subscribe(
+      sessionId,
+      (msg) => {
+        if (finished) return
+        this._markSeen(msg.payload)
+        armWatchdog()
+        if (msg.type === 'session.running') {
+          if (msg.payload?.isRunning) sawRunning = true
+          else if (launch && sawRunning) finish('done')
+          return
         }
-      } else if (msg.type === 'chat.message_updated') {
-        // A message of the agent is complete: send it now, not only the last one.
-        if (msg.payload?.updates?.isStreaming === false) emitText(msg.payload.messageId)
-      } else if (msg.type === 'chat.tool_call') {
-        const { callId, tool, args } = msg.payload
-        if (callId && tool) {
-          toolCalls.set(callId, { tool, args })
-          changes.onToolCall(callId, tool, args)
-          segment.steps.push({ callId, icon: '⏳', tool, args })
-          void pushProgress()
-        }
-      } else if (msg.type === 'chat.tool_result') {
-        const { callId, result } = msg.payload
-        const tc = toolCalls.get(callId)
-        if (tc) {
-          toolCalls.delete(callId)
-          changes.onToolResult(callId, Boolean(result?.success))
-          const seg = segments.find((sg) => sg.steps.some((st) => st.callId === callId))
-          if (seg) {
-            seg.steps.find((st) => st.callId === callId).icon = result?.success ? '✓' : '✗'
-            void pushProgress(seg)
+        if (msg.type !== 'chat.thinking') sawRunning = true
+        if (msg.type === 'chat.delta') {
+          if (msg.payload?.subAgentType) return
+          const id = msg.payload.messageId
+          deltas.set(id, (deltas.get(id) ?? '') + msg.payload.content)
+        } else if (msg.type === 'chat.message') {
+          const m = msg.payload?.message
+          taskCompleted = taskCompletedOf(msg.payload) ?? taskCompleted
+          if (m?.isCompactionSummary && !m.subAgentType) compactionSummaryId = m.id
+          if (m?.role === 'assistant' && typeof m.content === 'string') {
+            fallback.set(m.id ?? 'm', m.content)
           }
-        }
-      } else if (msg.type === 'chat.path_confirmation') {
-        this._showPathConfirmation(msg.payload, sessionId)
-      } else if (msg.type === 'chat.ask_user') {
-        // The agent asks a question and waits (chat.done "waiting_for_user"
-        // follows and does not end the turn).
-        this._showQuestion(msg.payload, sessionId)
-      } else if (msg.type === 'chat.done') {
-        if (msg.payload?.agentType === 'sub-agent') {
-          this.logger.debug('telegram: chat.done (sub-agent), no finish', { reason: msg.payload.reason })
-          return
-        }
-        if (!TURN_END_REASONS.has(msg.payload.reason)) {
-          this.logger.debug('telegram: chat.done (non-terminal reason), no finish', { reason: msg.payload.reason })
-          return
-        }
-        // The compaction turn's own chat.done: the real answer follows, so it
-        // must not send the summary nor end the turn.
-        const isCompactionDone =
-          compactionSummaryId !== null &&
-          msg.payload.reason === 'complete' &&
-          msg.payload.messageId === compactionSummaryId
-        if (isCompactionDone) compactionSummaryId = null
-        // The compaction's done is not the done of a queued message: it must
-        // not use up a queued continuation, or the turn would end before the
-        // answer to the queued message.
-        if (isCompactionDone) {
-          this.logger.debug('telegram: chat.done (compaction), no finish')
-          return
-        }
-        if (msg.payload.reason === 'complete' && turn.queued > 0) {
-          turn.queued--
+        } else if (msg.type === 'chat.message_updated') {
+          // A message of the agent is complete: send it now, not only the last one.
+          if (msg.payload?.updates?.isStreaming === false) emitText(msg.payload.messageId)
+        } else if (msg.type === 'chat.tool_call') {
+          const { callId, tool, args } = msg.payload
+          if (callId && tool) {
+            toolCalls.set(callId, { tool, args })
+            changes.onToolCall(callId, tool, args)
+            segment.steps.push({ callId, icon: '⏳', tool, args })
+            void pushProgress()
+          }
+        } else if (msg.type === 'chat.tool_result') {
+          const { callId, result } = msg.payload
+          const tc = toolCalls.get(callId)
+          if (tc) {
+            toolCalls.delete(callId)
+            changes.onToolResult(callId, Boolean(result?.success))
+            const seg = segments.find((sg) => sg.steps.some((st) => st.callId === callId))
+            if (seg) {
+              seg.steps.find((st) => st.callId === callId).icon = result?.success ? '✓' : '✗'
+              void pushProgress(seg)
+            }
+          }
+        } else if (msg.type === 'chat.path_confirmation') {
+          this._showPathConfirmation(msg.payload, sessionId)
+        } else if (msg.type === 'chat.ask_user') {
+          // The agent asks a question and waits (chat.done "waiting_for_user"
+          // follows and does not end the turn).
+          this._showQuestion(msg.payload, sessionId)
+        } else if (msg.type === 'chat.done') {
+          if (msg.payload?.agentType === 'sub-agent') {
+            this.logger.debug('telegram: chat.done (sub-agent), no finish', { reason: msg.payload.reason })
+            return
+          }
+          if (!TURN_END_REASONS.has(msg.payload.reason)) {
+            this.logger.debug('telegram: chat.done (non-terminal reason), no finish', { reason: msg.payload.reason })
+            return
+          }
+          // The compaction turn's own chat.done: the real answer follows, so it
+          // must not send the summary nor end the turn.
+          const isCompactionDone =
+            compactionSummaryId !== null &&
+            msg.payload.reason === 'complete' &&
+            msg.payload.messageId === compactionSummaryId
+          if (isCompactionDone) compactionSummaryId = null
+          // The compaction's done is not the done of a queued message: it must
+          // not use up a queued continuation, or the turn would end before the
+          // answer to the queued message.
+          if (isCompactionDone) {
+            this.logger.debug('telegram: chat.done (compaction), no finish')
+            return
+          }
+          if (msg.payload.reason === 'complete' && turn.queued > 0) {
+            turn.queued--
+            endSegment(msg.payload.messageId)
+            this.logger.debug('telegram: chat.done (queued), no finish', { queued: turn.queued })
+            return
+          }
           endSegment(msg.payload.messageId)
-          this.logger.debug('telegram: chat.done (queued), no finish', { queued: turn.queued })
-          return
+          // A workflow goes on with its next step: it ends when the session stops running.
+          if (launch) return
+          finish('done')
+        } else if (msg.type === 'chat.error') {
+          const error = msg.payload?.error ?? 'error'
+          enqueue(() => this.telegram.sendMessage(this.chatId, `⚠️ ${error}`))
+          if (!launch) finish('error')
         }
-        endSegment(msg.payload.messageId)
-        // A workflow goes on with its next step: it ends when the session stops running.
-        if (launch) return
-        finish('done')
-      } else if (msg.type === 'chat.error') {
-        const error = msg.payload?.error ?? 'error'
-        enqueue(() => this.telegram.sendMessage(this.chatId, `⚠️ ${error}`))
-        if (!launch) finish('error')
-      }
-      // chat.thinking is intentionally ignored.
-    }, { onOpen: () => resolveReady() })
+        // chat.thinking is intentionally ignored.
+      },
+      { onOpen: () => resolveReady() },
+    )
 
     // Ended while subscribing: close the subscription just returned.
     if (finished) cleanup?.()
@@ -1518,7 +1583,12 @@ export class Conversation {
         } else {
           // OpenFox acknowledges once the workflow is set to run: a "not running" state from now on is its end.
           sawRunning = true
-          enqueue(() => this.telegram.sendMessage(this.chatId, this.t(request.resumeFrom ? 'workflow_resumed' : 'workflow_started', { name: label })))
+          enqueue(() =>
+            this.telegram.sendMessage(
+              this.chatId,
+              this.t(request.resumeFrom ? 'workflow_resumed' : 'workflow_started', { name: label }),
+            ),
+          )
         }
       } else {
         await this.rest.sendMessage(sessionId, content, attachments, ...(messageKind ? [{ messageKind }] : []))
@@ -1535,7 +1605,8 @@ export class Conversation {
     }
     // Like the web UI under the conversation: the criteria after a workflow,
     // the build buttons after a turn that left criteria to do.
-    if (endedBy === 'done' && launch) await this._afterWorkflow(sessionId, launch.name ?? launch.label, taskCompleted, launchedAt)
+    if (endedBy === 'done' && launch)
+      await this._afterWorkflow(sessionId, launch.name ?? launch.label, taskCompleted, launchedAt)
     else if (endedBy === 'done') await this._offerBuild(sessionId)
   }
 
@@ -1565,13 +1636,19 @@ export class Conversation {
     const keyboard = { inline_keyboard: rows }
     this.state.pendingPathConfirms.set(callId, { sessionId, messageId: null })
     this.logger.debug('telegram: _showPathConfirmation', { callId, tool, paths, reason })
-    void this.telegram.sendMessage(this.chatId, text, { reply_markup: keyboard })
+    void this.telegram
+      .sendMessage(this.chatId, text, { reply_markup: keyboard })
       .then((msg) => {
         const entry = this.state.pendingPathConfirms.get(callId)
         if (entry) entry.messageId = msg?.message_id ?? null
-        this.logger.debug('telegram: _showPathConfirmation messageId set', { callId, messageId: msg?.message_id ?? null })
+        this.logger.debug('telegram: _showPathConfirmation messageId set', {
+          callId,
+          messageId: msg?.message_id ?? null,
+        })
       })
-      .catch((e) => this.logger.error('telegram: _showPathConfirmation sendMessage failed', { callId, error: e?.message }))
+      .catch((e) =>
+        this.logger.error('telegram: _showPathConfirmation sendMessage failed', { callId, error: e?.message }),
+      )
   }
 
   /** A question of the agent: buttons for a choice or a confirmation; a typed message also answers it. */
@@ -1584,9 +1661,18 @@ export class Conversation {
     this.state.pendingQuestions.set(token, entry)
     let keyboard = null
     if (type === 'choice' && options?.length) {
-      keyboard = { inline_keyboard: options.map((o, i) => [{ text: o.label ?? o.value, callback_data: `ask:${token}:${i}` }]) }
+      keyboard = {
+        inline_keyboard: options.map((o, i) => [{ text: o.label ?? o.value, callback_data: `ask:${token}:${i}` }]),
+      }
     } else if (type === 'confirm') {
-      keyboard = { inline_keyboard: [[{ text: this.t('yes'), callback_data: `ask:${token}:yes` }, { text: this.t('no'), callback_data: `ask:${token}:no` }]] }
+      keyboard = {
+        inline_keyboard: [
+          [
+            { text: this.t('yes'), callback_data: `ask:${token}:yes` },
+            { text: this.t('no'), callback_data: `ask:${token}:no` },
+          ],
+        ],
+      }
     }
     const text = keyboard ? `❓ ${question}` : `❓ ${question}\n\n${this.t('answer_by_message')}`
     entry.hasButtons = Boolean(keyboard)
@@ -1662,7 +1748,8 @@ export class Conversation {
     // Following a session whose turn already runs (plugin restarted mid-turn).
     void Promise.resolve(this.rest.getSessionDetail?.(sessionId))
       .then((detail) => {
-        if (detail?.session?.isRunning && watcher.alive && this._watcher === watcher && !this._turn) this._watcherTyping(watcher, true)
+        if (detail?.session?.isRunning && watcher.alive && this._watcher === watcher && !this._turn)
+          this._watcherTyping(watcher, true)
       })
       .catch(() => {})
   }
@@ -1692,8 +1779,10 @@ export class Conversation {
     // work, e.g. the reasoning) to its end, a wait for the user or an error.
     if (msg.type === 'session.running') return this._watcherTyping(watcher, Boolean(p.isRunning))
     if (msg.type === 'chat.thinking') return this._watcherTyping(watcher, true)
-    if (msg.type === 'chat.error' || (msg.type === 'chat.done' && p.agentType !== 'sub-agent')) this._watcherTyping(watcher, false)
-    else if (['chat.delta', 'chat.tool_call', 'chat.tool_result', 'chat.tool_output'].includes(msg.type)) this._watcherTyping(watcher, true)
+    if (msg.type === 'chat.error' || (msg.type === 'chat.done' && p.agentType !== 'sub-agent'))
+      this._watcherTyping(watcher, false)
+    else if (['chat.delta', 'chat.tool_call', 'chat.tool_result', 'chat.tool_output'].includes(msg.type))
+      this._watcherTyping(watcher, true)
     // An OpenFox turn is running until its end (or an error).
     if (msg.type === 'chat.done' && p.agentType !== 'sub-agent' && p.reason !== 'waiting_for_user') watcher.busy = false
     else if (msg.type === 'chat.error') watcher.busy = false
@@ -1743,10 +1832,20 @@ export class Conversation {
       if (this.state.pendingPathConfirms) {
         for (const [callId, entry] of this.state.pendingPathConfirms) {
           if (entry.sessionId === sessionId) {
-            this.logger.debug('telegram: watcher chat.done removing path confirmation buttons', { callId, messageId: entry.messageId })
+            this.logger.debug('telegram: watcher chat.done removing path confirmation buttons', {
+              callId,
+              messageId: entry.messageId,
+            })
             if (entry.messageId) {
-              void this.telegram.editMessageReplyMarkup(this.chatId, entry.messageId, { inline_keyboard: [] })
-                .catch((e) => this.logger.warn('telegram: editMessageReplyMarkup failed', { callId, messageId: entry.messageId, error: e?.message }))
+              void this.telegram
+                .editMessageReplyMarkup(this.chatId, entry.messageId, { inline_keyboard: [] })
+                .catch((e) =>
+                  this.logger.warn('telegram: editMessageReplyMarkup failed', {
+                    callId,
+                    messageId: entry.messageId,
+                    error: e?.message,
+                  }),
+                )
             }
             this.state.pendingPathConfirms.delete(callId)
           }
@@ -1810,7 +1909,9 @@ export class Conversation {
 
   async showStatus() {
     if (!this.state.sessionId) {
-      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
     }
     let detail
     try {
@@ -1859,7 +1960,9 @@ export class Conversation {
     // Beyond two messages, a file reads better than a burst of messages.
     if (markdown.length > LONG_ANSWER_CHARS && this.telegram.sendDocument) {
       try {
-        const caption = this.t('long_answer', { n: markdown.length.toLocaleString(this._locale === 'en' ? 'en-US' : 'fr-FR') })
+        const caption = this.t('long_answer', {
+          n: markdown.length.toLocaleString(this._locale === 'en' ? 'en-US' : 'fr-FR'),
+        })
         await this.telegram.sendDocument(this.chatId, 'reponse.md', markdown, caption)
         return
       } catch (e) {
@@ -1898,7 +2001,9 @@ export class Conversation {
   async handleFile(file, caption) {
     await this._ensureLocale()
     if (!this.state.sessionId) {
-      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
     }
     if (file.size > MAX_FILE_BYTES) return this.telegram.sendMessage(this.chatId, this.t('file_too_big'))
     let attachment
@@ -1912,7 +2017,8 @@ export class Conversation {
     if (!attachment) return this.telegram.sendMessage(this.chatId, this.t('file_unsupported'))
     const content = (caption ?? '').trim()
     if (this.isTurnRunning()) return this.queueText(content, [attachment])
-    if (this._watcher?.busy && this._watcher.sessionId === this.state.sessionId) return this.queueOnWatched(content, [attachment])
+    if (this._watcher?.busy && this._watcher.sessionId === this.state.sessionId)
+      return this.queueOnWatched(content, [attachment])
     try {
       await this.runTurn(this.state.sessionId, content, [attachment])
     } catch (e) {
@@ -1949,12 +2055,19 @@ export class Conversation {
       // answer. A typed message then goes to the agent as a normal one.
       if (e?.status === 404 || e?.status === 410) {
         this._forgetQuestion(token)
-        this.logger.warn('telegram: question no longer pending on OpenFox, dropped', { sessionId: pq.sessionId, callId: pq.callId })
+        this.logger.warn('telegram: question no longer pending on OpenFox, dropped', {
+          sessionId: pq.sessionId,
+          callId: pq.callId,
+        })
         if (!typed) return this.telegram.sendMessage(this.chatId, this.t('question_expired'))
         await this.telegram.sendMessage(this.chatId, this.t('question_gone_forward'))
         return this.forwardText(answer)
       }
-      this.logger.error('telegram: answerQuestion failed', { sessionId: pq.sessionId, callId: pq.callId, error: e?.message })
+      this.logger.error('telegram: answerQuestion failed', {
+        sessionId: pq.sessionId,
+        callId: pq.callId,
+        error: e?.message,
+      })
       return this.telegram.sendMessage(this.chatId, `⚠️ ${e?.message ?? 'error'}`)
     }
   }
@@ -2066,7 +2179,9 @@ export class Conversation {
     if (t === '/push') return this.gitThroughAgent('push')
     if (t === '/model') {
       if (!this.state.sessionId) {
-        return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+        return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+          reply_markup: menuKeyboard({ session: false }),
+        })
       }
       return this.showModels()
     }
@@ -2111,15 +2226,9 @@ export class Conversation {
     await this.deleteProjectsMessages()
     if (projects.length === 0) {
       const keyboard = {
-        inline_keyboard: [
-          [{ text: this.t('btn_new_project'), callback_data: 'new_proj' }],
-        ],
+        inline_keyboard: [[{ text: this.t('btn_new_project'), callback_data: 'new_proj' }]],
       }
-      const list = await this.telegram.sendMessage(
-        this.chatId,
-        this.t('no_projects'),
-        { reply_markup: keyboard },
-      )
+      const list = await this.telegram.sendMessage(this.chatId, this.t('no_projects'), { reply_markup: keyboard })
       this._projectsMessages.push(list?.message_id)
       return list
     }
@@ -2131,11 +2240,7 @@ export class Conversation {
     }
     // The keys under the input come with the session confirmation (a message
     // holds one set of buttons, so they used to need an extra "Menu :" message).
-    const list = await this.telegram.sendMessage(
-      this.chatId,
-      this.t('choose_project'),
-      { reply_markup: keyboard },
-    )
+    const list = await this.telegram.sendMessage(this.chatId, this.t('choose_project'), { reply_markup: keyboard })
     this._projectsMessages.push(list?.message_id)
     return list
   }
@@ -2298,9 +2403,13 @@ export class Conversation {
           warning = `\n\n${this.t('model_set_failed', { err: e?.message ?? 'error' })}`
         }
       }
-      return this.telegram.sendMessage(this.chatId, this.t('session_created', { title: session.title ?? title, id: session.id }) + warning, {
-        reply_markup: menuKeyboard(),
-      })
+      return this.telegram.sendMessage(
+        this.chatId,
+        this.t('session_created', { title: session.title ?? title, id: session.id }) + warning,
+        {
+          reply_markup: menuKeyboard(),
+        },
+      )
     } catch (e) {
       return this.telegram.sendMessage(this.chatId, this.t('failed_create_session', { err: e.message }))
     }
@@ -2315,7 +2424,9 @@ export class Conversation {
     if (!this.state.sessionId) {
       // Also send the keyboard: Telegram keeps the last one the bot sent, and
       // an outdated one (after an update or a restart) lands here.
-      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
     }
     if (this.isTurnRunning()) return this.queueText(text)
     // An OpenFox turn runs (follow mode sees it): queue the message there,
@@ -2332,7 +2443,9 @@ export class Conversation {
   async branchCommand(arg) {
     const sessionId = this.state.sessionId
     if (!sessionId) {
-      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
     }
     try {
       if (!arg) {
@@ -2403,7 +2516,10 @@ export class Conversation {
       const session = await this.rest.setSessionMode(this.state.sessionId, id)
       return this.telegram.sendMessage(
         this.chatId,
-        this.t('agent_set', { mode: session.mode ?? id, title: session.metadata?.title ?? session.title ?? this.state.sessionId }),
+        this.t('agent_set', {
+          mode: session.mode ?? id,
+          title: session.metadata?.title ?? session.title ?? this.state.sessionId,
+        }),
       )
     } catch (e) {
       return this.telegram.sendMessage(this.chatId, this.t('failed_set_agent', { err: e.message }))
@@ -2417,7 +2533,15 @@ export class Conversation {
 
   _openPicker(fields) {
     this._pickerSeq = (this._pickerSeq ?? 0) + 1
-    this._picker = { gen: this._pickerSeq, filter: '', page: 0, providerIndex: null, messageId: null, shownAt: Date.now(), ...fields }
+    this._picker = {
+      gen: this._pickerSeq,
+      filter: '',
+      page: 0,
+      providerIndex: null,
+      messageId: null,
+      shownAt: Date.now(),
+      ...fields,
+    }
     return this._picker
   }
 
@@ -2462,8 +2586,14 @@ export class Conversation {
 
   _pickerFooter(picker) {
     const rows = []
-    if (picker.purpose === 'create') rows.push([{ text: this.t('model_default_btn'), callback_data: `mdf:${picker.gen}` }])
-    rows.push([{ text: this.t(picker.purpose === 'create' ? 'model_cancel_btn' : 'model_close_btn'), callback_data: `mcx:${picker.gen}` }])
+    if (picker.purpose === 'create')
+      rows.push([{ text: this.t('model_default_btn'), callback_data: `mdf:${picker.gen}` }])
+    rows.push([
+      {
+        text: this.t(picker.purpose === 'create' ? 'model_cancel_btn' : 'model_close_btn'),
+        callback_data: `mcx:${picker.gen}`,
+      },
+    ])
     return rows
   }
 
@@ -2473,9 +2603,13 @@ export class Conversation {
       return this._showModelPage(picker)
     }
     const rows = picker.providers.map((p, i) => [
-      { text: `${p.id === picker.currentProviderId ? '✓ ' : ''}${p.name} (${p.models.length})`, callback_data: `prv:${picker.gen}:${i}` },
+      {
+        text: `${p.id === picker.currentProviderId ? '✓ ' : ''}${p.name} (${p.models.length})`,
+        callback_data: `prv:${picker.gen}:${i}`,
+      },
     ])
-    const text = picker.purpose === 'create' ? this.t('model_for_new_session', { title: picker.title }) : this.t('provider_choose')
+    const text =
+      picker.purpose === 'create' ? this.t('model_for_new_session', { title: picker.title }) : this.t('provider_choose')
     return this._sendPicker(picker, text, [...rows, ...this._pickerFooter(picker)])
   }
 
@@ -2501,7 +2635,11 @@ export class Conversation {
     lines.push(
       picker.visible.length === 0
         ? this.t('model_no_match', { filter: picker.filter })
-        : this.t(picker.visible.length === 1 ? 'model_page_one' : 'model_page', { page: picker.page + 1, pages, count: picker.visible.length }),
+        : this.t(picker.visible.length === 1 ? 'model_page_one' : 'model_page', {
+            page: picker.page + 1,
+            pages,
+            count: picker.visible.length,
+          }),
     )
     lines.push(picker.filter ? this.t('model_filter_active', { filter: picker.filter }) : this.t('model_filter_hint'))
     return this._sendPicker(picker, lines.join('\n'), [...rows, ...this._pickerFooter(picker)])
@@ -2539,7 +2677,10 @@ export class Conversation {
       const session = await this.rest.setSessionProvider(sessionId, providerId, modelId)
       return this.telegram.sendMessage(
         this.chatId,
-        this.t('model_set', { model: modelLabel(modelId), title: session?.metadata?.title ?? session?.title ?? sessionId }),
+        this.t('model_set', {
+          model: modelLabel(modelId),
+          title: session?.metadata?.title ?? session?.title ?? sessionId,
+        }),
       )
     } catch (e) {
       return this.telegram.sendMessage(this.chatId, this.t('model_set_failed', { err: e?.message ?? 'error' }))
@@ -2571,7 +2712,8 @@ export class Conversation {
       const modelId = picker.visible?.[Number(arg)]
       if (!provider || !modelId) return this.telegram.sendMessage(this.chatId, this.t('choice_expired'))
       this._closePicker()
-      if (picker.purpose === 'create') return this._createSession(picker.title, { providerId: provider.id, modelId }, picker.projectId)
+      if (picker.purpose === 'create')
+        return this._createSession(picker.title, { providerId: provider.id, modelId }, picker.projectId)
       return this._applyModel(picker.sessionId, provider.id, modelId)
     }
     if (kind === 'mdf' && picker.purpose === 'create') {
@@ -2579,7 +2721,10 @@ export class Conversation {
       return this._createSession(picker.title, null, picker.projectId)
     }
     this._closePicker()
-    return this.telegram.sendMessage(this.chatId, this.t(picker.purpose === 'create' ? 'creation_cancelled' : 'model_closed'))
+    return this.telegram.sendMessage(
+      this.chatId,
+      this.t(picker.purpose === 'create' ? 'creation_cancelled' : 'model_closed'),
+    )
   }
 
   // --- criteria and workflows (the web UI's criteria sidebar and "▶ Build & Verify") ---
@@ -2637,7 +2782,9 @@ export class Conversation {
   /** /criteria: the session's criteria, an add button, the launch buttons while criteria are pending, the choices of a paused workflow. */
   async showCriteria(sessionId = this.state.sessionId) {
     if (!sessionId) {
-      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
     }
     let detail
     try {
@@ -2703,7 +2850,10 @@ export class Conversation {
 
   /** Add criteria, one per line, numbered after the highest id (as the web UI does), then show the list. */
   async addCriteria(sessionId, text) {
-    const added = text.split('\n').map((line) => line.trim()).filter(Boolean)
+    const added = text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
     if (added.length === 0) return
     try {
       const detail = await this.rest.getSessionDetail(sessionId)
@@ -2715,7 +2865,10 @@ export class Conversation {
     } catch (e) {
       return this.telegram.sendMessage(this.chatId, this.t('criteria_add_failed', { err: e?.message ?? 'error' }))
     }
-    await this.telegram.sendMessage(this.chatId, added.length === 1 ? this.t('criteria_added_one') : this.t('criteria_added', { n: added.length }))
+    await this.telegram.sendMessage(
+      this.chatId,
+      added.length === 1 ? this.t('criteria_added_one') : this.t('criteria_added', { n: added.length }),
+    )
     return this.showCriteria(sessionId)
   }
 
@@ -2737,7 +2890,9 @@ export class Conversation {
     const rows = choices.length
       ? choices.map((c, i) => [{ text: c.label ?? c.id, callback_data: `wfc:${gen}:${i}` }])
       : [[{ text: this.t('btn_workflow_continue', { name, step }), callback_data: `wfc:${gen}:-` }]]
-    return this.telegram.sendMessage(this.chatId, this.t('workflow_waiting', { name, step }), { reply_markup: { inline_keyboard: rows } })
+    return this.telegram.sendMessage(this.chatId, this.t('workflow_waiting', { name, step }), {
+      reply_markup: { inline_keyboard: rows },
+    })
   }
 
   /** The end of a workflow run: its paused step's choices, or its summary (as the web UI's card). */
@@ -2753,7 +2908,9 @@ export class Conversation {
     const card =
       taskCompleted ??
       (detail?.messages ?? [])
-        .filter((m) => m?.messageKind === 'task-completed' && Date.parse(m.timestamp) >= launchedAt - CARD_CLOCK_SLACK_MS)
+        .filter(
+          (m) => m?.messageKind === 'task-completed' && Date.parse(m.timestamp) >= launchedAt - CARD_CLOCK_SLACK_MS,
+        )
         .map((m) => taskCompletedOf({ message: m }))
         .filter(Boolean)
         .at(-1) ??
@@ -2803,7 +2960,9 @@ export class Conversation {
   async runAgentCommand(commandId) {
     const sessionId = this.state.sessionId
     if (!sessionId) {
-      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
     }
     let command
     try {
@@ -2817,7 +2976,8 @@ export class Conversation {
     }
     const kind = { messageKind: 'command' }
     if (this.isTurnRunning()) return this.queueText(command.prompt, undefined, kind)
-    if (this._watcher?.busy && this._watcher.sessionId === sessionId) return this.queueOnWatched(command.prompt, undefined, kind)
+    if (this._watcher?.busy && this._watcher.sessionId === sessionId)
+      return this.queueOnWatched(command.prompt, undefined, kind)
     await this.telegram.sendMessage(this.chatId, this.t('command_sent', { name: command.metadata?.name ?? commandId }))
     void this.runTurn(sessionId, command.prompt, undefined, kind).catch((e) =>
       this.telegram.sendMessage(this.chatId, `⚠️ ${e?.message ?? 'error'}`),
@@ -2837,7 +2997,9 @@ export class Conversation {
         ...(workflow.subGroups ?? []).map((sg, k) => [{ text: sg, callback_data: `wfg:${gen}:${index}:${k}` }]),
         [{ text: this.t('btn_criteria_close'), callback_data: 'crit:close' }],
       ]
-      return this.telegram.sendMessage(this.chatId, this.t('workflow_steps', { name }), { reply_markup: { inline_keyboard: rows } })
+      return this.telegram.sendMessage(this.chatId, this.t('workflow_steps', { name }), {
+        reply_markup: { inline_keyboard: rows },
+      })
     }
     const subGroup = kind === 'wfg' ? workflow.subGroups?.[Number(step)] : undefined
     if (kind === 'wfg' && !subGroup) return this.telegram.sendMessage(this.chatId, this.t('launch_expired'))
@@ -2857,7 +3019,10 @@ export class Conversation {
       const { label, name, ...request } = launch
       try {
         const started = await this.rest.launchWorkflow(sessionId, request)
-        return this.telegram.sendMessage(this.chatId, this.t(started?.status === 'queued' ? 'workflow_queued' : 'workflow_started', { name: label }))
+        return this.telegram.sendMessage(
+          this.chatId,
+          this.t(started?.status === 'queued' ? 'workflow_queued' : 'workflow_started', { name: label }),
+        )
       } catch (e) {
         return this.telegram.sendMessage(this.chatId, this.t('workflow_failed', { err: e?.message ?? 'error' }))
       }
@@ -2932,7 +3097,9 @@ export class Conversation {
     if (data === 'crit:agent') return this.runAgentCommand('add-criteria')
     if (data === 'crit:add') {
       if (!this.state.sessionId) {
-        return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+        return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+          reply_markup: menuKeyboard({ session: false }),
+        })
       }
       this._criteriaInput = { sessionId: this.state.sessionId }
       return this.telegram.sendMessage(this.chatId, this.t('criteria_add_prompt'))
@@ -2953,19 +3120,36 @@ export class Conversation {
       const entry = this.state.pendingPathConfirms?.get(callId)
       const sessionId = entry?.sessionId ?? this.state.sessionId
       this.state.pendingPathConfirms?.delete(callId)
-      this.logger.debug('telegram: path_confirm callback', { data, sessionId, callId, action, entryMessageId: entry?.messageId ?? null })
+      this.logger.debug('telegram: path_confirm callback', {
+        data,
+        sessionId,
+        callId,
+        action,
+        entryMessageId: entry?.messageId ?? null,
+      })
       // Remove the buttons immediately: the confirmation is being resolved,
       // whether from Telegram or from OpenFox.
       if (entry?.messageId) {
         this._removedButtons.add(entry.messageId)
-        void this.telegram.editMessageReplyMarkup(this.chatId, entry.messageId, { inline_keyboard: [] })
-          .then(() => this.logger.debug('telegram: buttons removed via handleCallback', { callId, messageId: entry.messageId }))
-          .catch((err) => this.logger.warn('telegram: editMessageReplyMarkup failed in handleCallback', { callId, messageId: entry.messageId, error: err?.message }))
+        void this.telegram
+          .editMessageReplyMarkup(this.chatId, entry.messageId, { inline_keyboard: [] })
+          .then(() =>
+            this.logger.debug('telegram: buttons removed via handleCallback', { callId, messageId: entry.messageId }),
+          )
+          .catch((err) =>
+            this.logger.warn('telegram: editMessageReplyMarkup failed in handleCallback', {
+              callId,
+              messageId: entry.messageId,
+              error: err?.message,
+            }),
+          )
       } else {
         this.logger.debug('telegram: no messageId to remove buttons in handleCallback', { callId })
       }
       if (!sessionId) {
-        return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), { reply_markup: menuKeyboard({ session: false }) })
+        return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+          reply_markup: menuKeyboard({ session: false }),
+        })
       }
       const approved = action === 'allow' || action === 'always'
       try {
@@ -3075,7 +3259,10 @@ export function createWsSubscribe(baseUrl, logger = noopLogger) {
 // Register the bot's command menu with Telegram so the commands appear in the
 // native "/" autocomplete. Non-fatal: a failure here must not stop the bot.
 export async function registerBotCommands(telegram, logger = noopLogger) {
-  for (const [commands, opts] of [[BOT_COMMANDS, {}], [BOT_COMMANDS_EN, { languageCode: 'en' }]]) {
+  for (const [commands, opts] of [
+    [BOT_COMMANDS, {}],
+    [BOT_COMMANDS_EN, { languageCode: 'en' }],
+  ]) {
     try {
       await telegram.setMyCommands(commands, opts)
     } catch (e) {
@@ -3087,7 +3274,17 @@ export async function registerBotCommands(telegram, logger = noopLogger) {
 // ---------------------------------------------------------------------------
 // Runtime — owns the Telegram long-polling loop and per-chat conversations.
 // ---------------------------------------------------------------------------
-export function createRuntime({ telegram, rest, subscribe, logger, auth = {}, historyCount, historyChars, storage, follow }) {
+export function createRuntime({
+  telegram,
+  rest,
+  subscribe,
+  logger,
+  auth = {},
+  historyCount,
+  historyChars,
+  storage,
+  follow,
+}) {
   const conversations = new Map()
   let stopped = false
   // What the status panel shows: the Telegram connection and the bot's name.
@@ -3109,7 +3306,17 @@ export function createRuntime({ telegram, rest, subscribe, logger, auth = {}, hi
   function getConversation(chatId) {
     let conv = conversations.get(chatId)
     if (!conv) {
-      conv = new Conversation({ chatId, telegram, rest, subscribe, logger, historyCount, historyChars, storage, follow })
+      conv = new Conversation({
+        chatId,
+        telegram,
+        rest,
+        subscribe,
+        logger,
+        historyCount,
+        historyChars,
+        storage,
+        follow,
+      })
       conversations.set(chatId, conv)
     }
     return conv
@@ -3214,7 +3421,11 @@ export function createRuntime({ telegram, rest, subscribe, logger, auth = {}, hi
     // /status and /agents only read (or offer a list): no need to wait either.
     const command = KEYBOARD_COMMANDS[trimmed] ?? trimmed
     const immediate =
-      command === '/stop' || command === '/status' || command === '/agents' || command === '/criteria' || command === '/branch'
+      command === '/stop' ||
+      command === '/status' ||
+      command === '/agents' ||
+      command === '/criteria' ||
+      command === '/branch'
     if (immediate || conv.hasPendingQuestion() || plainDuringTurn) void handle()
     else void runInOrder(chatId, handle)
   }
@@ -3318,8 +3529,14 @@ export class FileChanges {
 
   onToolCall(callId, tool, args) {
     if (!args?.path) return
-    if (tool === 'edit_file') this._pending.set(callId, { path: args.path, added: lineCount(args.new_string), removed: lineCount(args.old_string) })
-    else if (tool === 'write_file') this._pending.set(callId, { path: args.path, added: lineCount(args.content), removed: 0 })
+    if (tool === 'edit_file')
+      this._pending.set(callId, {
+        path: args.path,
+        added: lineCount(args.new_string),
+        removed: lineCount(args.old_string),
+      })
+    else if (tool === 'write_file')
+      this._pending.set(callId, { path: args.path, added: lineCount(args.content), removed: 0 })
   }
 
   onToolResult(callId, success) {
@@ -3343,9 +3560,10 @@ export class FileChanges {
     const added = files.reduce((n, f) => n + f.added, 0)
     const removed = files.reduce((n, f) => n + f.removed, 0)
     const n = files.length
-    const head = locale === 'en'
-      ? `📝 ${n} file${n > 1 ? 's' : ''} changed (+${added} −${removed})`
-      : `📝 ${n} fichier${n > 1 ? 's' : ''} modifié${n > 1 ? 's' : ''} (+${added} −${removed})`
+    const head =
+      locale === 'en'
+        ? `📝 ${n} file${n > 1 ? 's' : ''} changed (+${added} −${removed})`
+        : `📝 ${n} fichier${n > 1 ? 's' : ''} modifié${n > 1 ? 's' : ''} (+${added} −${removed})`
     const list = files.map((f) => `${f.path}  +${f.added} −${f.removed}`).join('\n')
     return `${head}\n<blockquote expandable>${escapeHtml(list)}</blockquote>`
   }
@@ -3402,28 +3620,51 @@ const CONNECTION_BADGES = {
   off: { label: L('Not started', 'Non démarré'), tone: 'neutral' },
 }
 
-export function statusPanelContent({ tokenSet, authorizedUserId, bot = null, connection = 'off', lastError = null, chats = [] }) {
+export function statusPanelContent({
+  tokenSet,
+  authorizedUserId,
+  bot = null,
+  connection = 'off',
+  lastError = null,
+  chats = [],
+}) {
   const nodes = []
   const warn = (tone, title, text) => nodes.push({ type: 'callout', tone, icon: 'warning', title, text })
   if (!tokenSet) {
-    warn('warning', L('No bot token', 'Aucun jeton de bot'), L(
-      'Set the bot token in the settings, then restart the plugin (disable then enable it).',
-      'Aucun jeton : renseignez-le dans les paramètres, puis redémarrez le plugin (désactiver puis réactiver).',
-    ))
+    warn(
+      'warning',
+      L('No bot token', 'Aucun jeton de bot'),
+      L(
+        'Set the bot token in the settings, then restart the plugin (disable then enable it).',
+        'Aucun jeton : renseignez-le dans les paramètres, puis redémarrez le plugin (désactiver puis réactiver).',
+      ),
+    )
   }
   if (connection === 'conflict') {
-    warn('danger', L('Bot stopped', 'Bot arrêté'), L(
-      'This bot token is used by another program. Stop it, then restart the plugin.',
-      'Ce jeton est utilisé par un autre programme. Arrêtez-le, puis redémarrez le plugin.',
-    ))
+    warn(
+      'danger',
+      L('Bot stopped', 'Bot arrêté'),
+      L(
+        'This bot token is used by another program. Stop it, then restart the plugin.',
+        'Ce jeton est utilisé par un autre programme. Arrêtez-le, puis redémarrez le plugin.',
+      ),
+    )
   } else if (connection === 'error') {
-    warn('warning', L('Telegram unreachable', 'Telegram injoignable'), L(`Retrying. Last error: ${lastError}`, `Nouvel essai en cours. Dernière erreur : ${lastError}`))
+    warn(
+      'warning',
+      L('Telegram unreachable', 'Telegram injoignable'),
+      L(`Retrying. Last error: ${lastError}`, `Nouvel essai en cours. Dernière erreur : ${lastError}`),
+    )
   }
   if (!authorizedUserId) {
-    warn('warning', L('No authorized user ID', 'Aucun ID autorisé'), L(
-      'The bot answers nobody until an authorized user ID is set.',
-      "Le bot ne répond à personne tant qu'aucun ID utilisateur autorisé n'est renseigné.",
-    ))
+    warn(
+      'warning',
+      L('No authorized user ID', 'Aucun ID autorisé'),
+      L(
+        'The bot answers nobody until an authorized user ID is set.',
+        "Le bot ne répond à personne tant qu'aucun ID utilisateur autorisé n'est renseigné.",
+      ),
+    )
   }
   const badge = CONNECTION_BADGES[tokenSet ? connection : 'off'] ?? CONNECTION_BADGES.off
   nodes.push({
@@ -3435,13 +3676,19 @@ export function statusPanelContent({ tokenSet, authorizedUserId, bot = null, con
         direction: 'row',
         justify: 'between',
         align: 'center',
-        children: [{ type: 'text', text: L('Telegram connection', 'Connexion Telegram') }, { type: 'badge', ...badge }],
+        children: [
+          { type: 'text', text: L('Telegram connection', 'Connexion Telegram') },
+          { type: 'badge', ...badge },
+        ],
       },
       {
         type: 'keyValue',
         items: [
           { key: L('Bot', 'Bot'), value: bot ? `@${bot}` : '—' },
-          { key: L('Authorized user ID', 'ID utilisateur autorisé'), value: authorizedUserId ? String(authorizedUserId) : '—' },
+          {
+            key: L('Authorized user ID', 'ID utilisateur autorisé'),
+            value: authorizedUserId ? String(authorizedUserId) : '—',
+          },
         ],
       },
     ],
@@ -3473,7 +3720,16 @@ export function statusPanelContent({ tokenSet, authorizedUserId, bot = null, con
     title: L('Conversations', 'Conversations'),
     children: rows.length
       ? rows
-      : [{ type: 'text', muted: true, text: L('No Telegram conversation since the plugin started.', 'Aucune conversation Telegram depuis le démarrage du plugin.') }],
+      : [
+          {
+            type: 'text',
+            muted: true,
+            text: L(
+              'No Telegram conversation since the plugin started.',
+              'Aucune conversation Telegram depuis le démarrage du plugin.',
+            ),
+          },
+        ],
   })
   return nodes
 }
@@ -3485,8 +3741,19 @@ const STATUS_FOOTER = [
     justify: 'end',
     gap: 'sm',
     children: [
-      { type: 'button', label: L('Settings', 'Paramètres'), icon: 'gear', onActivate: { kind: 'openSettings', tab: 'plugins' } },
-      { type: 'button', label: L('Refresh', 'Actualiser'), icon: 'refresh', variant: 'primary', onActivate: { kind: 'rpc', method: 'refreshStatus' } },
+      {
+        type: 'button',
+        label: L('Settings', 'Paramètres'),
+        icon: 'gear',
+        onActivate: { kind: 'openSettings', tab: 'plugins' },
+      },
+      {
+        type: 'button',
+        label: L('Refresh', 'Actualiser'),
+        icon: 'refresh',
+        variant: 'primary',
+        onActivate: { kind: 'rpc', method: 'refreshStatus' },
+      },
     ],
   },
 ]
@@ -3524,7 +3791,7 @@ export function register(registry) {
         label: { en: 'Authorized user ID', fr: 'ID utilisateur autorisé' },
         description: {
           en: 'Required. Only this Telegram user ID may drive the bot; without it the bot answers nobody. Find yours with @userinfobot.',
-          fr: "Obligatoire. Seul cet ID Telegram peut piloter le bot ; sans lui, le bot ne répond à personne. Pour connaître le vôtre : @userinfobot.",
+          fr: 'Obligatoire. Seul cet ID Telegram peut piloter le bot ; sans lui, le bot ne répond à personne. Pour connaître le vôtre : @userinfobot.',
         },
       },
       {
@@ -3541,7 +3808,7 @@ export function register(registry) {
         type: 'boolean',
         label: { en: 'Follow sessions started from OpenFox', fr: 'Suivre les sessions lancées depuis OpenFox' },
         description: {
-          en: "When the agent works on the active session after a message sent from OpenFox (web UI), its answer, permission requests, questions and changed files reach Telegram too.",
+          en: 'When the agent works on the active session after a message sent from OpenFox (web UI), its answer, permission requests, questions and changed files reach Telegram too.',
           fr: "Quand l'agent travaille sur la session active après un message envoyé depuis OpenFox (interface web), sa réponse, ses demandes d'autorisation, ses questions et les fichiers modifiés arrivent aussi sur Telegram.",
         },
         default: false,
@@ -3549,7 +3816,7 @@ export function register(registry) {
       {
         key: 'historyCount',
         type: 'text',
-        label: { en: 'History message count', fr: 'Nombre de messages d\'historique' },
+        label: { en: 'History message count', fr: "Nombre de messages d'historique" },
         description: {
           en: 'Number of recent messages to show when opening a session (default 6).',
           fr: "Nombre de messages récents à afficher à l'ouverture d'une session (défaut 6).",
@@ -3603,7 +3870,9 @@ export function register(registry) {
         return {
           chatId: chat.chatId,
           project: projects.find((p) => p.id === projectId)?.name ?? projectId ?? null,
-          session: chat.sessionId ? (detail?.session?.metadata?.title ?? detail?.session?.title ?? chat.sessionId) : null,
+          session: chat.sessionId
+            ? (detail?.session?.metadata?.title ?? detail?.session?.title ?? chat.sessionId)
+            : null,
           mode: detail?.session?.mode ?? null,
           running: chat.running || Boolean(detail?.session?.isRunning),
         }
@@ -3667,7 +3936,9 @@ export function register(registry) {
   runtime.start()
   context.logger.info('openfox-telegram started', { baseUrl })
   if (!authorizedUserId) {
-    context.logger.warn('openfox-telegram: authorizedUserId is not set, the bot answers nobody. Set it in plugin settings.')
+    context.logger.warn(
+      'openfox-telegram: authorizedUserId is not set, the bot answers nobody. Set it in plugin settings.',
+    )
   }
 }
 

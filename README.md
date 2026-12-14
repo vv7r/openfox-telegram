@@ -18,11 +18,11 @@ Only the authorized user can use the bot. Without an ID, it answers nobody.
 
 The keys under the input:
 
-| Key | Does |
-| --- | --- |
-| ▶️ start | Lists the projects, then their sessions (closes the active session) |
-| ⏹ stop | Stops the agent |
-| 🤖 agents | Switches between builder and planner, toggles night mode |
+| Key       | Does                                                                           |
+| --------- | ------------------------------------------------------------------------------ |
+| ▶️ start  | Lists the projects, then their sessions (closes the active session)            |
+| ⏹ stop    | Stops the agent                                                                |
+| 🤖 agents | Switches between builder and planner, toggles night mode                       |
 | 📊 status | Project, session, git branch, agent, model, night mode, activity, context used |
 
 Without an active session, only ▶️ start is shown. Typing `/` lists the commands, in French or English: the four keys, plus `/model` (switch the session's model: providers by name, 10 models per page, type a word to filter), `/criteria` (see below), `/sessions` (sessions of the project), `/new` (new project), `/new_session` (new session), and the git commands below.
@@ -62,14 +62,14 @@ In OpenFox, the plugin's row in the plugins menu opens a status panel: Telegram 
 
 ## Settings
 
-| Setting | Default | |
-| --- | --- | --- |
-| Bot token | — | Required. Applied when the plugin restarts. |
-| Authorized user ID | — | Required. Only this Telegram user drives the bot. |
-| Follow sessions started from OpenFox | off | Answers, questions, permission requests and changed files of turns started from the web UI reach Telegram too. |
-| OpenFox URL | automatic | The plugin finds the port of the OpenFox it runs in. Set it only for an unusual setup. Applied when the plugin restarts. |
-| History message count | 6 | Messages shown when a session is opened. |
-| Characters per history message | 500 | A longer message keeps its last characters. |
+| Setting                              | Default   |                                                                                                                          |
+| ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Bot token                            | —         | Required. Applied when the plugin restarts.                                                                              |
+| Authorized user ID                   | —         | Required. Only this Telegram user drives the bot.                                                                        |
+| Follow sessions started from OpenFox | off       | Answers, questions, permission requests and changed files of turns started from the web UI reach Telegram too.           |
+| OpenFox URL                          | automatic | The plugin finds the port of the OpenFox it runs in. Set it only for an unusual setup. Applied when the plugin restarts. |
+| History message count                | 6         | Messages shown when a session is opened.                                                                                 |
+| Characters per history message       | 500       | A longer message keeps its last characters.                                                                              |
 
 Settings other than the token and the URL apply at once.
 
