@@ -24,7 +24,7 @@ spec:
 
 process:
   - id: spec-rounds
-    when: 'more than 2 round trips between spec and spec-review'
+    when: 'more than 3 round trips between spec and spec-review'
   - id: dev-attempts
     when: 'dev cannot make the tests pass after 3 attempts'
   - id: review-rounds
