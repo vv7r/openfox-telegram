@@ -37,19 +37,20 @@ All criteria are checked with `node:test` in `src/index.test.js`, using the exis
 
 New strings (keys in `MESSAGES.fr` and `MESSAGES.en`, used verbatim by the criteria below):
 
-| Key                    | fr                                                                            | en                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `pause_requested`      | `⏸ Pause demandée : l'agent s'arrêtera avant sa prochaine requête au modèle.` | `⏸ Pause requested: the agent stops before its next model request.` |
-| `paused`               | `⏸ En pause. /resume pour reprendre, /stop pour arrêter.`                     | `⏸ Paused. /resume to continue, /stop to stop.`                     |
-| `nothing_to_pause`     | `Rien à mettre en pause.`                                                     | `Nothing to pause right now.`                                       |
-| `pause_already`        | `⏸ Une pause est déjà demandée ou en cours.`                                  | `⏸ A pause is already requested or in progress.`                    |
-| `pause_failed`         | `⚠️ Pause impossible : {err}`                                                 | `⚠️ Could not pause: {err}`                                         |
-| `pause_cancelled`      | `▶ Pause annulée : l'agent continue.`                                         | `▶ Pause cancelled: the agent keeps going.`                         |
-| `resumed`              | `▶ Reprise : l'agent continue.`                                               | `▶ Resumed: the agent continues.`                                   |
-| `nothing_to_resume`    | `Rien à reprendre.`                                                           | `Nothing to resume right now.`                                      |
-| `resume_failed`        | `⚠️ Reprise impossible : {err}`                                               | `⚠️ Could not resume: {err}`                                        |
-| `status_pause_pending` | `pause demandée`                                                              | `pause requested`                                                   |
-| `status_paused`        | `en pause`                                                                    | `paused`                                                            |
+| Key                    | fr                                                                                    | en                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `pause_requested`      | `⏸ Pause demandée : l'agent s'arrêtera avant sa prochaine requête au modèle.`         | `⏸ Pause requested: the agent stops before its next model request.`   |
+| `paused`               | `⏸ En pause. /resume pour reprendre, /stop pour arrêter.`                             | `⏸ Paused. /resume to continue, /stop to stop.`                       |
+| `nothing_to_pause`     | `Rien à mettre en pause.`                                                             | `Nothing to pause right now.`                                         |
+| `pause_already`        | `⏸ Une pause est déjà demandée ou en cours.`                                          | `⏸ A pause is already requested or in progress.`                      |
+| `pause_failed`         | `⚠️ Pause impossible : {err}`                                                         | `⚠️ Could not pause: {err}`                                           |
+| `pause_cancelled`      | `▶ Pause annulée : l'agent continue.`                                                 | `▶ Pause cancelled: the agent keeps going.`                           |
+| `resumed`              | `▶ Reprise : l'agent continue.`                                                       | `▶ Resumed: the agent continues.`                                     |
+| `nothing_to_resume`    | `Rien à reprendre.`                                                                   | `Nothing to resume right now.`                                        |
+| `resume_failed`        | `⚠️ Reprise impossible : {err}`                                                       | `⚠️ Could not resume: {err}`                                          |
+| `status_pause_pending` | `pause demandée`                                                                      | `pause requested`                                                     |
+| `status_paused`        | `en pause`                                                                            | `paused`                                                              |
+| `paused_queued`        | `⏸ Agent en pause : message mis en file. /resume pour reprendre, /stop pour arrêter.` | `⏸ Agent paused: message queued. /resume to continue, /stop to stop.` |
 
 `{err}` is the error's `message` (as for the existing `/stop` failure), e.g. `OpenFox 500: boom`.
 
@@ -99,12 +100,23 @@ New strings (keys in `MESSAGES.fr` and `MESSAGES.en`, used verbatim by the crite
 24. **/stop works on a paused session and is unchanged.** Given a turn paused as in criterion 9, when the user sends `/stop`, then `rest.stopSession('s1')` is called exactly once, `rest.resumeSession` is not called, the turn ends, and Telegram receives `stopped` (`Tour arrêté.` / `Turn stopped.`), exactly as for a running turn. Without a turn started from Telegram, `/stop` keeps using `stopActiveSession()`: when `getSessionDetail` answers `isRunning: true, pauseState: 'paused'`, it calls `stopSession('s1')` and sends `stopped`.
 25. **A message sent while paused goes to OpenFox's queue and does not resume.** Given a turn paused as in criterion 9, when the user sends the plain text `look at the README first`, then `rest.sendMessage('s1', 'look at the README first', …)` is called once (the existing queue path, `queueText`), Telegram receives the existing `queued` text (`📥 Ajouté à la file : l'agent le lira après sa tâche en cours.` / `📥 Queued: the agent reads it after its current task.`), `rest.resumeSession` is never called, and no `resumed` / `pause_cancelled` message is sent. The same holds for a photo or file sent while paused (`handleFile` uses the same queue path).
 
+### Turn started on an already-paused session
+
+The session can be paused with no Telegram turn to see the `paused` event: the Telegram turn ended while OpenFox stayed paused, the plugin restarted during a pause, or the pause came from the web UI with follow mode off. The rule: `runTurn()` without `launch` (the path of `forwardText()`, `handleFile()` and the agent `/` commands) reads `getSessionDetail(sessionId)` once, before it starts the typing loop (`startTyping()`) and before `rest.sendMessage()`, and starts the turn in the pause state it finds. A workflow launch (`runTurn` with `launch`) does not read it and is unchanged.
+
+26. **Plain text on an already-paused session.** Given an active session `s1`, no turn started from Telegram (`isTurnRunning()` false), follow mode off (no busy watcher on `s1`), and `getSessionDetail('s1')` answering `{ session: { isRunning: true, pauseState: 'paused' } }`, when the authorized user sends `hello`, then `getSessionDetail('s1')` is called exactly once before any `sendChatAction` and before `rest.sendMessage`; `rest.sendMessage('s1', 'hello', undefined)` is called exactly once (OpenFox queues it, the agent is not resumed); `rest.resumeSession` is never called; once `sendMessage` resolves, Telegram receives `paused_queued` (`⏸ Agent en pause : message mis en file. /resume pour reprendre, /stop pour arrêter.` / `⏸ Agent paused: message queued. /resume to continue, /stop to stop.`) exactly once; `paused` is not sent; and no `sendChatAction` is sent, neither at once nor on the next timer ticks.
+27. **Leaving the pause continues the turn.** Given criterion 26, a further `session.pause { pauseState: 'paused' }` event sends nothing. When the subscription then receives `session.pause` with `resuming` or `none`, or a `chat.delta` / `chat.tool_call` event, then the typing loop starts (one `sendChatAction(chatId, 'typing')` at once, then one per tick) and the turn goes on like any turn: progress messages, texts, and the final answer sent once at `chat.done`. A `/resume` sent during the wait behaves as in criterion 16: `resumeSession('s1')` resolving `{ success: true, pauseState: 'resuming' }` sends `resumed` and calls `rest.sendMessage` no second time.
+28. **Photos and files follow the same rule.** Given the setup of criterion 26, when the user sends a photo with the caption `look`, then the file is downloaded as today, `getSessionDetail('s1')` is called once, `rest.sendMessage('s1', 'look', [attachment])` is called exactly once, Telegram receives `paused_queued` exactly once, and no `sendChatAction` is sent until the events of criterion 27 arrive. The same holds for a document (`handleFile()` goes through `runTurn()`).
+29. **Pending, resuming or no pause: the turn starts as today.** Given the setup of criterion 26 but `getSessionDetail('s1')` answering `pauseState: 'pending'`, when the user sends `hello`, then `rest.sendMessage('s1', 'hello', undefined)` is called once, the typing indicator is sent at once (the agent still works until its next model request), and no pause message is sent; the turn starts in the `pending` state, so a later `session.pause { pauseState: 'paused' }` sends `paused` once and stops the typing loop (criteria 9 and 10), and a later `/resume` answered `pauseState: 'none'` sends `pause_cancelled` (criterion 17). With `resuming`, `none`, an absent `pauseState`, or `isRunning: false` (whatever `pauseState` says), the turn starts exactly as today, with no pause message.
+30. **The pause state cannot be read.** Given the setup of criterion 26 but `getSessionDetail('s1')` rejecting with `{ status: 500, message: 'OpenFox 500: boom' }` (or `fetch failed`, or a `rest` without `getSessionDetail`), when the user sends `hello`, then the turn starts exactly as today (`rest.sendMessage('s1', 'hello', undefined)` called once, typing indicator at once, no `paused_queued`), nothing about the failure is sent to Telegram, no exception escapes `forwardText()`, and the failure is logged once with `logger.warn('telegram: pause state unavailable', { sessionId: 's1', error: 'OpenFox 500: boom' })`: session id and error message only, never the bot token or a Telegram API URL.
+31. **The watchdog while waiting on an already-paused session.** Given criterion 26 and no event for `turnTimeoutMs`, when the turn watchdog fires and `getSessionDetail('s1')` answers `isRunning: true` (paused or not), then the turn is not ended, `turn_timeout` is not sent, no `sendChatAction` is sent, and the watchdog is re-armed (as in criterion 11). If it answers `isRunning: false` or fails, the turn ends with `turn_timeout` exactly as today.
+
 ### Product rules
 
-26. **Unauthorized user gets nothing.** Given the runtime with an authorized user ID `42`, when an update with `/pause` or `/resume` comes from user `43` (or when no authorized ID is set), then `pauseSession` and `resumeSession` are never called and no Telegram message is sent to that chat.
-27. **Events from another session never reach Telegram.** Given `createWsSubscribe(baseUrl)('s1', onEvent)` with a fake `WebSocket`, when the socket delivers `{ type: 'session.pause', sessionId: 's2', payload: { pauseState: 'paused' } }`, then `onEvent` is not called; when it delivers the same event with `sessionId: 's1'`, then `onEvent` receives it unchanged (`session.pause` is added to the forwarded event types). In a conversation whose active session is `s1`, a `paused` state of `s2` never produces a Telegram message.
-28. **No reasoning or command output added.** The changes forward only `pauseState` from `session.pause`; `chat.thinking` and `chat.tool_output` keep reaching the handlers without content (existing tests stay green), and no pause message contains any text coming from the agent.
-29. **The bot token is never logged.** In every path above (success, 409, 5xx, network error), no `logger` call receives the bot token or the Telegram API URL that contains it.
+32. **Unauthorized user gets nothing.** Given the runtime with an authorized user ID `42`, when an update with `/pause` or `/resume` comes from user `43` (or when no authorized ID is set), then `pauseSession` and `resumeSession` are never called and no Telegram message is sent to that chat.
+33. **Events from another session never reach Telegram.** Given `createWsSubscribe(baseUrl)('s1', onEvent)` with a fake `WebSocket`, when the socket delivers `{ type: 'session.pause', sessionId: 's2', payload: { pauseState: 'paused' } }`, then `onEvent` is not called; when it delivers the same event with `sessionId: 's1'`, then `onEvent` receives it unchanged (`session.pause` is added to the forwarded event types). In a conversation whose active session is `s1`, a `paused` state of `s2` never produces a Telegram message.
+34. **No reasoning or command output added.** The changes forward only `pauseState` from `session.pause`; `chat.thinking` and `chat.tool_output` keep reaching the handlers without content (existing tests stay green), and no pause message contains any text coming from the agent.
+35. **The bot token is never logged.** In every path above (success, 409, 5xx, network error), no `logger` call receives the bot token or the Telegram API URL that contains it.
 
 ## Out of scope
 
@@ -120,10 +132,11 @@ New strings (keys in `MESSAGES.fr` and `MESSAGES.en`, used verbatim by the crite
 
 - `src/index.js`:
   - `BOT_COMMANDS` and `BOT_COMMANDS_EN`: two entries each (criterion 4).
-  - `MESSAGES.fr` and `MESSAGES.en`: the eleven new keys above.
+  - `MESSAGES.fr` and `MESSAGES.en`: the twelve new keys above.
   - `OpenFoxRestClient`: `pauseSession(sessionId)` and `resumeSession(sessionId)`, built like `stopSession()`.
   - `isCommand()`: `/pause` and `/resume`.
   - `Conversation.handleText()`: routes `/pause` and `/resume` to two new methods; the turn runner and the follow watcher handle `session.pause` (announce `paused` once, pause and restart the typing loop).
+  - `runTurn()` (without `launch`): reads `getSessionDetail(sessionId)` once before `startTyping()` and `rest.sendMessage()`; on `paused` it holds the typing loop, sends `paused_queued` after the message is posted, and starts the turn's pause state there; on `pending` it starts the turn's pause state there with typing on; on a failure it logs a warning and starts as today (criteria 26 to 31).
   - `showStatus()`: the activity value takes `session.pauseState` into account.
   - `createWsSubscribe()`: `session.pause` added to the forwarded event types (the existing `sessionId` filter applies).
   - `createRuntime().dispatch()`: `/pause` and `/resume` handled at once, like `/stop`.
@@ -140,11 +153,12 @@ New strings (keys in `MESSAGES.fr` and `MESSAGES.en`, used verbatim by the crite
 - **user-data**: no new data stored, nothing persisted changes format; messages sent during a pause go to OpenFox's queue exactly as today.
 - **new-dependency**: none.
 - **security**:
-  - Only the authorized user: `/pause` and `/resume` go through `isAuthorized()` in `dispatch()` like every other update (criterion 26). These commands only call OpenFox's pause and resume endpoints of the active session; they cannot reach another session or run anything.
-  - Token never logged: the new log lines carry the session id and the error message only (criterion 29); OpenFox URLs do not contain the bot token.
-  - Nothing from another session: `session.pause` goes through the existing `sessionId` filter of `createWsSubscribe()`, and the commands always use `state.sessionId` (criteria 6 and 27).
-  - No reasoning or command output to Telegram: only the `pauseState` value is read from the new event (criterion 28).
-- **Behavioral risk, the watchdog**: a pause can last longer than `turnTimeoutMs` (5 minutes). The watchdog already asks OpenFox whether the session still runs (`isRunning` stays true while paused), so the turn is kept (criterion 11). If OpenFox cannot be reached at that moment, the turn ends on the Telegram side as today, while the session stays paused on OpenFox; `/status` and `/resume` still work then, because neither depends on a turn started from Telegram.
+  - Only the authorized user: `/pause` and `/resume` go through `isAuthorized()` in `dispatch()` like every other update (criterion 32). These commands only call OpenFox's pause and resume endpoints of the active session; they cannot reach another session or run anything.
+  - Token never logged: the new log lines carry the session id and the error message only (criterion 35); OpenFox URLs do not contain the bot token.
+  - Nothing from another session: `session.pause` goes through the existing `sessionId` filter of `createWsSubscribe()`, and the commands always use `state.sessionId` (criteria 6 and 33).
+  - No reasoning or command output to Telegram: only the `pauseState` value is read from the new event (criterion 34).
+- **Behavioral risk, the watchdog**: a pause can last longer than `turnTimeoutMs` (5 minutes). The watchdog already asks OpenFox whether the session still runs (`isRunning` stays true while paused), so the turn is kept (criterion 11). If OpenFox cannot be reached at that moment, the turn ends on the Telegram side as today, while the session stays paused on OpenFox; `/status` and `/resume` still work then, because neither depends on a turn started from Telegram. A message sent afterwards starts a turn that reads the pause state first (criteria 26 to 31), so the user is told the agent is paused and the typing indicator stays off; the same holds after a plugin restart or a web UI pause with follow mode off.
+- **Extra call per turn**: every Telegram turn without `launch` makes one more `GET /api/sessions/:id` before posting. A slow answer delays the post by at most the REST client's timeout; a failure never blocks the message (criterion 30).
 - **Upstream contract risk**: the 409 messages are matched on OpenFox's text `A pause is already in progress`; if OpenFox changes it, the user gets `nothing_to_pause` instead of `pause_already`, never a raw error.
 
 ## Open questions
