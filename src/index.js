@@ -42,6 +42,8 @@ const RUNTIME_KEY = Symbol.for('openfox-telegram-runtime')
 export const BOT_COMMANDS = [
   { command: 'start', description: 'Choisir un projet et une session' },
   { command: 'stop', description: "Arrêter l'agent" },
+  { command: 'pause', description: "Mettre l'agent en pause" },
+  { command: 'resume', description: "Reprendre l'agent en pause" },
   { command: 'agents', description: "Changer d'agent, mode nuit" },
   { command: 'status', description: 'État de la session' },
   { command: 'model', description: 'Changer de modèle' },
@@ -56,6 +58,8 @@ export const BOT_COMMANDS = [
 export const BOT_COMMANDS_EN = [
   { command: 'start', description: 'Pick a project and a session' },
   { command: 'stop', description: 'Stop the agent' },
+  { command: 'pause', description: 'Pause the agent' },
+  { command: 'resume', description: 'Resume the paused agent' },
   { command: 'agents', description: 'Switch agent, night mode' },
   { command: 'status', description: 'Session status' },
   { command: 'model', description: 'Switch model' },
@@ -200,6 +204,18 @@ const MESSAGES = {
     no_models: 'Aucun modèle disponible.',
     creation_cancelled: 'Création annulée.',
     model_set_failed: '⚠️ Le modèle n’a pas pu être défini : {err}',
+    pause_requested: "⏸ Pause demandée : l'agent s'arrêtera avant sa prochaine requête au modèle.",
+    paused: '⏸ En pause. /resume pour reprendre, /stop pour arrêter.',
+    nothing_to_pause: 'Rien à mettre en pause.',
+    pause_already: '⏸ Une pause est déjà demandée ou en cours.',
+    pause_failed: '⚠️ Pause impossible : {err}',
+    pause_cancelled: "▶ Pause annulée : l'agent continue.",
+    resumed: "▶ Reprise : l'agent continue.",
+    nothing_to_resume: 'Rien à reprendre.',
+    resume_failed: '⚠️ Reprise impossible : {err}',
+    status_pause_pending: 'pause demandée',
+    status_paused: 'en pause',
+    paused_queued: '⏸ Agent en pause : message mis en file. /resume pour reprendre, /stop pour arrêter.',
   },
   en: {
     nothing_to_stop: 'Nothing to stop right now.',
@@ -331,6 +347,18 @@ const MESSAGES = {
     no_models: 'No models available.',
     creation_cancelled: 'Creation cancelled.',
     model_set_failed: '⚠️ The model could not be set: {err}',
+    pause_requested: '⏸ Pause requested: the agent stops before its next model request.',
+    paused: '⏸ Paused. /resume to continue, /stop to stop.',
+    nothing_to_pause: 'Nothing to pause right now.',
+    pause_already: '⏸ A pause is already requested or in progress.',
+    pause_failed: '⚠️ Could not pause: {err}',
+    pause_cancelled: '▶ Pause cancelled: the agent keeps going.',
+    resumed: '▶ Resumed: the agent continues.',
+    nothing_to_resume: 'Nothing to resume right now.',
+    resume_failed: '⚠️ Could not resume: {err}',
+    status_pause_pending: 'pause requested',
+    status_paused: 'paused',
+    paused_queued: '⏸ Agent paused: message queued. /resume to continue, /stop to stop.',
   },
 }
 
@@ -351,6 +379,8 @@ const PATH_REASON_KEYS = {
 
 // chat.done reasons that end a turn ("waiting_for_user" does not: the agent
 // waits for an answer; "step_done" ends a workflow step).
+// OpenFox's pause states (session.pause events, session.pauseState).
+const PAUSE_STATES = new Set(['none', 'pending', 'paused', 'resuming'])
 const TURN_END_REASONS = new Set(['complete', 'stopped', 'truncated', 'error', 'step_done'])
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -541,6 +571,8 @@ function isCommand(t) {
     t === '/start' ||
     t === '/reset' ||
     t === '/stop' ||
+    t === '/pause' ||
+    t === '/resume' ||
     t === '/new' ||
     t.startsWith('/new ') ||
     t === '/new-session' ||
@@ -785,6 +817,16 @@ export class OpenFoxRestClient {
   // Stop the agent working on a session (what the web UI's stop button does).
   async stopSession(sessionId) {
     return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/stop`, { method: 'POST' })
+  }
+
+  // Cooperative pause: the agent stops before its next model request.
+  async pauseSession(sessionId) {
+    return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/pause`, { method: 'POST' })
+  }
+
+  // Cancel a pending pause, or release a paused agent.
+  async resumeSession(sessionId) {
+    return this._request(`/api/sessions/${encodeURIComponent(sessionId)}/resume`, { method: 'POST' })
   }
 
   async listAgents() {
@@ -1387,7 +1429,26 @@ export class Conversation {
     const done = new Promise((resolve) => {
       resolveDone = resolve
     })
-    const stopTyping = this.startTyping()
+    // "Typing…" of the turn: off while the agent is paused (it restarts when
+    // the pause ends: resuming, or new work such as a delta or a tool call).
+    let stopTypingLoop = null
+    const typingOn = () => {
+      if (finished || stopTypingLoop || reading) return
+      stopTypingLoop = this.startTyping()
+    }
+    const typingOff = () => {
+      if (!stopTypingLoop) return
+      stopTypingLoop()
+      if (this._stopTyping === stopTypingLoop) this._stopTyping = null
+      stopTypingLoop = null
+    }
+    // The pause state of the session as this turn knows it (OpenFox's PauseState).
+    let pauseState = 'none'
+    // The read before the post found the agent paused: its message waits in OpenFox's queue.
+    let postedWhilePaused = false
+    // While the pause state is read, before the turn's own message is posted.
+    let reading = false
+    let pauseEventDuringRead = false
     // Watchdog: if the server never emits chat.done/chat.error (WS drop, hang),
     // fail the turn gracefully instead of spinning the typing indicator forever.
     // It restarts on every event, so it measures inactivity, not the turn's
@@ -1414,18 +1475,32 @@ export class Conversation {
         })
       }, this.turnTimeoutMs)
     }
-    armWatchdog()
     // Declared before finish(), which uses them: an event may end the turn
     // while the subscription is being set up.
     // Messages sent to OpenFox's queue while this turn runs: their answers
-    // are forwarded by this turn too.
-    const turn = { sessionId, queued: 0 }
+    // are forwarded by this turn too. firstPost settles once the turn's own
+    // message is posted (or failed, or the turn ended first): a message queued
+    // on this turn is posted only after it. A workflow has no first post.
+    let settleFirstPost = () => {}
+    const turn = {
+      sessionId,
+      queued: 0,
+      firstPost: launch
+        ? null
+        : new Promise((resolve) => {
+            settleFirstPost = (result) => {
+              settleFirstPost = () => {}
+              resolve(result)
+            }
+          }),
+    }
     let cleanup = null
     const finish = (reason = 'aborted') => {
       if (finished) return
       finished = true
       endedBy = reason
-      stopTyping()
+      typingOff()
+      settleFirstPost({ ok: false })
       this._clearTimeout(timeoutId)
       // The questions of this turn can no longer be answered.
       for (const [token, q] of this.state.pendingQuestions) {
@@ -1481,7 +1556,27 @@ export class Conversation {
           else if (launch && sawRunning) finish('done')
           return
         }
+        if (msg.type === 'session.pause') {
+          // Only the state is read from the event, never any other field.
+          const next = PAUSE_STATES.has(msg.payload?.pauseState) ? msg.payload.pauseState : 'none'
+          const prev = pauseState
+          pauseState = next
+          if (reading) pauseEventDuringRead = true
+          if (next === 'paused') {
+            typingOff()
+            if (prev !== 'paused') enqueue(() => this.telegram.sendMessage(this.chatId, this.t('paused')))
+          } else if (next === 'resuming') {
+            typingOn()
+          }
+          // 'none' after 'paused' is the end of the run, not a resume: nothing restarts.
+          return
+        }
         if (msg.type !== 'chat.thinking') sawRunning = true
+        // New work: the agent is no longer paused.
+        if (msg.type === 'chat.delta' || msg.type === 'chat.tool_call') {
+          if (pauseState === 'paused') pauseState = 'none'
+          typingOn()
+        }
         if (msg.type === 'chat.delta') {
           if (msg.payload?.subAgentType) return
           const id = msg.payload.messageId
@@ -1554,6 +1649,8 @@ export class Conversation {
           endSegment(msg.payload.messageId)
           // A workflow goes on with its next step: it ends when the session stops running.
           if (launch) return
+          // The end of a run from before this turn's message (not posted yet).
+          if (reading) return
           finish('done')
         } else if (msg.type === 'chat.error') {
           const error = msg.payload?.error ?? 'error'
@@ -1567,6 +1664,31 @@ export class Conversation {
 
     // Ended while subscribing: close the subscription just returned.
     if (finished) cleanup?.()
+
+    // A message to a paused (or pausing) agent waits in OpenFox's queue behind
+    // the run in progress: read the pause state first (not for a workflow).
+    // The turn already counts as running during the read (/stop, a second message).
+    if (!launch && this.rest.getSessionDetail && !finished) {
+      reading = true
+      try {
+        const session = (await this.rest.getSessionDetail(sessionId))?.session
+        if (session?.isRunning && (session.pauseState === 'paused' || session.pauseState === 'pending')) {
+          // A session.pause event received during the read is more recent.
+          if (!pauseEventDuringRead) pauseState = session.pauseState
+          postedWhilePaused = pauseState === 'paused'
+          // The turn's own message is queued behind the run in progress.
+          turn.queued = 1
+        }
+      } catch (e) {
+        this.logger.warn('telegram: pause state unavailable', { sessionId, error: e?.message })
+      } finally {
+        reading = false
+      }
+    }
+    // Ended during the read (/stop): post nothing, start nothing.
+    if (finished) return
+    if (pauseState !== 'paused') typingOn()
+    armWatchdog()
 
     try {
       if (launch) {
@@ -1591,7 +1713,16 @@ export class Conversation {
           )
         }
       } else {
-        await this.rest.sendMessage(sessionId, content, attachments, ...(messageKind ? [{ messageKind }] : []))
+        try {
+          await this.rest.sendMessage(sessionId, content, attachments, ...(messageKind ? [{ messageKind }] : []))
+        } catch (e) {
+          settleFirstPost({ ok: false, error: e })
+          throw e
+        }
+        // Posted to a paused agent: OpenFox queued it, the agent is not resumed.
+        if (postedWhilePaused && !finished)
+          enqueue(() => this.telegram.sendMessage(this.chatId, this.t('paused_queued')))
+        settleFirstPost({ ok: true })
       }
       await done
     } finally {
@@ -1735,6 +1866,8 @@ export class Conversation {
       compactionDonePending: false,
       stopTyping: null,
       typingTimeout: null,
+      // The session's pause state as the watcher knows it (OpenFox's PauseState).
+      pauseState: 'none',
       out: Promise.resolve(),
       close: null,
     }
@@ -1748,8 +1881,11 @@ export class Conversation {
     // Following a session whose turn already runs (plugin restarted mid-turn).
     void Promise.resolve(this.rest.getSessionDetail?.(sessionId))
       .then((detail) => {
-        if (detail?.session?.isRunning && watcher.alive && this._watcher === watcher && !this._turn)
-          this._watcherTyping(watcher, true)
+        const session = detail?.session
+        if (!session?.isRunning || !watcher.alive || this._watcher !== watcher) return
+        // Set up on a paused agent: no "typing…" until the pause ends (and no message).
+        if (session.pauseState === 'paused' || session.pauseState === 'pending') watcher.pauseState = session.pauseState
+        if (watcher.pauseState !== 'paused' && !this._turn) this._watcherTyping(watcher, true)
       })
       .catch(() => {})
   }
@@ -1775,13 +1911,38 @@ export class Conversation {
     const p = msg.payload ?? {}
     if ((p.messageId && this._seen.has(p.messageId)) || (p.callId && this._seen.has(p.callId))) return
     const sessionId = watcher.sessionId
+    if (msg.type === 'session.pause') {
+      // Only the state is read from the event, never any other field.
+      const next = PAUSE_STATES.has(p.pauseState) ? p.pauseState : 'none'
+      const prev = watcher.pauseState
+      watcher.pauseState = next
+      if (next === 'paused') {
+        this._watcherTyping(watcher, false)
+        if (prev !== 'paused') {
+          watcher.out = watcher.out.then(() => this.telegram.sendMessage(this.chatId, this.t('paused'))).catch(() => {})
+        }
+      } else if (next === 'resuming') {
+        this._watcherTyping(watcher, true)
+      }
+      // 'none' after 'paused' is the end of the run, not a resume: nothing restarts.
+      return
+    }
+    // New work: the agent is no longer paused.
+    if ((msg.type === 'chat.delta' || msg.type === 'chat.tool_call') && watcher.pauseState === 'paused')
+      watcher.pauseState = 'none'
+    const paused = watcher.pauseState === 'paused'
     // "Typing…" while the OpenFox turn runs: from its start (or any sign of
     // work, e.g. the reasoning) to its end, a wait for the user or an error.
-    if (msg.type === 'session.running') return this._watcherTyping(watcher, Boolean(p.isRunning))
-    if (msg.type === 'chat.thinking') return this._watcherTyping(watcher, true)
+    // Not while the agent is paused.
+    if (msg.type === 'session.running') {
+      // The run is over: a pause ends with it.
+      if (!p.isRunning) watcher.pauseState = 'none'
+      return this._watcherTyping(watcher, Boolean(p.isRunning) && !paused)
+    }
+    if (msg.type === 'chat.thinking') return paused ? undefined : this._watcherTyping(watcher, true)
     if (msg.type === 'chat.error' || (msg.type === 'chat.done' && p.agentType !== 'sub-agent'))
       this._watcherTyping(watcher, false)
-    else if (['chat.delta', 'chat.tool_call', 'chat.tool_result', 'chat.tool_output'].includes(msg.type))
+    else if (!paused && ['chat.delta', 'chat.tool_call', 'chat.tool_result', 'chat.tool_output'].includes(msg.type))
       this._watcherTyping(watcher, true)
     // An OpenFox turn is running until its end (or an error).
     if (msg.type === 'chat.done' && p.agentType !== 'sub-agent' && p.reason !== 'waiting_for_user') watcher.busy = false
@@ -1945,7 +2106,15 @@ export class Conversation {
         mode: session.mode ?? '—',
         model: session.providerModel ? modelLabel(session.providerModel) : this.t('model_default'),
         night: this.t(session.nightMode ? 'night_enabled' : 'night_disabled'),
-        activity: this.t(session.isRunning ? 'status_running' : 'status_idle'),
+        activity: this.t(
+          !session.isRunning
+            ? 'status_idle'
+            : session.pauseState === 'paused'
+              ? 'status_paused'
+              : session.pauseState === 'pending'
+                ? 'status_pause_pending'
+                : 'status_running',
+        ),
         context,
       }),
     )
@@ -1987,6 +2156,13 @@ export class Conversation {
   /** Send a message while the agent works: OpenFox queues it, the running turn forwards its answer. */
   async queueText(text, attachments, { messageKind = null } = {}) {
     const turn = this._turn
+    // After the turn's own message, never before it (it may still be waiting
+    // on the pause state read); nothing when that turn ended or failed first.
+    if (turn.firstPost) {
+      const first = await turn.firstPost
+      if (first.error) return this.telegram.sendMessage(this.chatId, `⚠️ ${first.error?.message ?? 'error'}`)
+      if (!first.ok) return
+    }
     turn.queued++
     try {
       await this.rest.sendMessage(turn.sessionId, text, attachments, ...(messageKind ? [{ messageKind }] : []))
@@ -2136,6 +2312,8 @@ export class Conversation {
       if (failure) return this.telegram.sendMessage(this.chatId, `⚠️ ${failure}`)
       return this.telegram.sendMessage(this.chatId, this.t('stopped'))
     }
+    if (t === '/pause') return this.pauseAgent()
+    if (t === '/resume') return this.resumeAgent()
     if (t.startsWith('/new ')) return this.newProject(t.slice(5).trim())
     if (t === '/new') {
       this.state.stage = 'new_project_name'
@@ -2188,6 +2366,48 @@ export class Conversation {
 
     if (/^\d+$/.test(t)) return this.select(t)
     return this.forwardText(t)
+  }
+
+  /** /pause: ask OpenFox to pause the active session's agent before its next model request. */
+  async pauseAgent() {
+    const sessionId = this.state.sessionId
+    if (!sessionId) {
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
+    }
+    try {
+      await this.rest.pauseSession(sessionId)
+    } catch (e) {
+      // OpenFox says whether there is something to pause (not a local guess).
+      if (e?.status === 409) {
+        const already = String(e?.message ?? '').includes('already in progress')
+        return this.telegram.sendMessage(this.chatId, this.t(already ? 'pause_already' : 'nothing_to_pause'))
+      }
+      this.logger.error('telegram: pauseSession failed', { sessionId, error: e?.message })
+      return this.telegram.sendMessage(this.chatId, this.t('pause_failed', { err: e?.message ?? 'error' }))
+    }
+    return this.telegram.sendMessage(this.chatId, this.t('pause_requested'))
+  }
+
+  /** /resume: cancel a pending pause, or release the paused agent of the active session. */
+  async resumeAgent() {
+    const sessionId = this.state.sessionId
+    if (!sessionId) {
+      return this.telegram.sendMessage(this.chatId, this.t('no_active_session'), {
+        reply_markup: menuKeyboard({ session: false }),
+      })
+    }
+    let result
+    try {
+      result = await this.rest.resumeSession(sessionId)
+    } catch (e) {
+      if (e?.status === 409) return this.telegram.sendMessage(this.chatId, this.t('nothing_to_resume'))
+      this.logger.error('telegram: resumeSession failed', { sessionId, error: e?.message })
+      return this.telegram.sendMessage(this.chatId, this.t('resume_failed', { err: e?.message ?? 'error' }))
+    }
+    // 'none': the pause was only pending, the running request was never interrupted.
+    return this.telegram.sendMessage(this.chatId, this.t(result?.pauseState === 'none' ? 'pause_cancelled' : 'resumed'))
   }
 
   /** Stop the agent on the active session when it works without a turn started here (web UI, expired turn). */
@@ -3241,7 +3461,8 @@ export function createWsSubscribe(baseUrl, logger = noopLogger) {
           msg.type === 'chat.tool_result' ||
           msg.type === 'chat.path_confirmation' ||
           msg.type === 'chat.ask_user' ||
-          msg.type === 'session.running')
+          msg.type === 'session.running' ||
+          msg.type === 'session.pause')
       ) {
         onEvent(msg)
       }
@@ -3422,6 +3643,8 @@ export function createRuntime({
     const command = KEYBOARD_COMMANDS[trimmed] ?? trimmed
     const immediate =
       command === '/stop' ||
+      command === '/pause' ||
+      command === '/resume' ||
       command === '/status' ||
       command === '/agents' ||
       command === '/criteria' ||

@@ -25,7 +25,7 @@ The keys under the input:
 | 🤖 agents | Switches between builder and planner, toggles night mode                       |
 | 📊 status | Project, session, git branch, agent, model, night mode, activity, context used |
 
-Without an active session, only ▶️ start is shown. Typing `/` lists the commands, in French or English: the four keys, plus `/model` (switch the session's model: providers by name, 10 models per page, type a word to filter), `/criteria` (see below), `/sessions` (sessions of the project), `/new` (new project), `/new_session` (new session), and the git commands below.
+Without an active session, only ▶️ start is shown. Typing `/` lists the commands, in French or English: the four keys, plus `/pause` and `/resume` (see below), `/model` (switch the session's model: providers by name, 10 models per page, type a word to filter), `/criteria` (see below), `/sessions` (sessions of the project), `/new` (new project), `/new_session` (new session), and the git commands below.
 
 Git, from the session's folder:
 
@@ -34,6 +34,13 @@ Git, from the session's folder:
 - `/push` asks the agent to push the current branch.
 
 `/commit` and `/push` are a ready-made message to the agent: it runs git itself, and any permission request comes as usual.
+
+Pause, as with the web UI's ⏸ Pause / ▶ Resume:
+
+- `/pause` pauses the agent of the active session. The pause is cooperative: the current model request finishes and the agent stops before its next one; `⏸ Paused` is sent once it has stopped;
+- `/resume` continues it in the same turn (or cancels a pause not reached yet);
+- a message, photo or file sent during a pause waits in OpenFox's queue: it does not resume the agent;
+- `/stop` also stops a paused agent, and `/status` shows the pause (`paused` or `pause requested`).
 
 A plain message goes to the active session. While the agent works:
 
