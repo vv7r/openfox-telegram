@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   workflowSummary,
@@ -8031,4 +8031,1686 @@ test('the REST client calls the session branch routes of OpenFox', async () => {
     { url: 'http://x/api/sessions/s%201/checkout-new', method: 'POST', body: { name: 'fix', sourceBranch: 'dev' } },
     { url: 'http://x/api/sessions/s%201/checkout-new', method: 'POST', body: { name: 'fix2' } },
   ])
+})
+
+// ---------------------------------------------------------------------------
+// #2 /pause and /resume (specs/2-pause-resume.md): one test (or more) per
+// acceptance criterion, named after it.
+// ---------------------------------------------------------------------------
+
+const PAUSE_TEXTS = {
+  fr: {
+    pause_requested: "⏸ Pause demandée : l'agent s'arrêtera avant sa prochaine requête au modèle.",
+    paused: '⏸ En pause. /resume pour reprendre, /stop pour arrêter.',
+    nothing_to_pause: 'Rien à mettre en pause.',
+    pause_already: '⏸ Une pause est déjà demandée ou en cours.',
+    pause_failed: '⚠️ Pause impossible : {err}',
+    pause_cancelled: "▶ Pause annulée : l'agent continue.",
+    resumed: "▶ Reprise : l'agent continue.",
+    nothing_to_resume: 'Rien à reprendre.',
+    resume_failed: '⚠️ Reprise impossible : {err}',
+    status_pause_pending: 'pause demandée',
+    status_paused: 'en pause',
+    paused_queued: '⏸ Agent en pause : message mis en file. /resume pour reprendre, /stop pour arrêter.',
+    no_active_session: 'Pas de session active. Utilisez /start pour en choisir une.',
+    stopped: 'Tour arrêté.',
+    queued: "📥 Ajouté à la file : l'agent le lira après sa tâche en cours.",
+    status_running: 'en cours',
+    status_idle: 'au repos',
+    turn_timeout: '⚠️ Le tour a expiré sans réponse. Réessayez.',
+    activity_prefix: '⏳ Agent : ',
+  },
+  en: {
+    pause_requested: '⏸ Pause requested: the agent stops before its next model request.',
+    paused: '⏸ Paused. /resume to continue, /stop to stop.',
+    nothing_to_pause: 'Nothing to pause right now.',
+    pause_already: '⏸ A pause is already requested or in progress.',
+    pause_failed: '⚠️ Could not pause: {err}',
+    pause_cancelled: '▶ Pause cancelled: the agent keeps going.',
+    resumed: '▶ Resumed: the agent continues.',
+    nothing_to_resume: 'Nothing to resume right now.',
+    resume_failed: '⚠️ Could not resume: {err}',
+    status_pause_pending: 'pause requested',
+    status_paused: 'paused',
+    paused_queued: '⏸ Agent paused: message queued. /resume to continue, /stop to stop.',
+    no_active_session: 'No active session. Use /start to pick one.',
+    stopped: 'Turn stopped.',
+    queued: '📥 Queued: the agent reads it after its current task.',
+    status_running: 'working',
+    status_idle: 'idle',
+    turn_timeout: '⚠️ The turn timed out without an answer. Try again.',
+    activity_prefix: '⏳ Agent: ',
+  },
+}
+// The pause messages a session.pause event or a pause command can produce.
+const PAUSE_MESSAGE_KEYS = [
+  'pause_requested',
+  'paused',
+  'nothing_to_pause',
+  'pause_already',
+  'pause_cancelled',
+  'resumed',
+  'nothing_to_resume',
+  'paused_queued',
+]
+const LOCALES = ['fr', 'en']
+
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((a, b) => {
+    resolve = a
+    reject = b
+  })
+  return { promise, resolve, reject }
+}
+
+function httpError(status, message) {
+  return Object.assign(new Error(message), status === undefined ? {} : { status })
+}
+
+// A command, without waiting forever: before the feature, /pause and /resume
+// were plain text that started a turn which never ends with fake timers.
+const command = (conv, text) => settledSoon(conv.handleText(text))
+
+const pauseEvent = (pauseState, extra = {}) => ({ type: 'session.pause', payload: { pauseState, ...extra } })
+
+// Whether a promise settled within a short wait (without awaiting it forever).
+async function settledSoon(promise, timeoutMs = 300) {
+  let settled = false
+  promise.then(
+    () => (settled = true),
+    () => (settled = true),
+  )
+  return until(() => settled, timeoutMs)
+}
+
+// A conversation on session s1 with fakes that record every call: REST
+// (pause, resume, stop, send, detail), Telegram (messages, edits, typing),
+// timers (typing ticks, watchdog) and logs.
+function pauseConv({ locale = 'fr', follow = false, rest = {}, detail, session = 's1' } = {}) {
+  const timer = fakeTimer()
+  let armed = 0
+  const baseSetTimeout = timer.setTimeout
+  timer.setTimeout = (fn) => {
+    armed++
+    return baseSetTimeout(fn)
+  }
+  const telegram = progressTelegram()
+  const order = []
+  telegram.actions = []
+  telegram.sendChatAction = async (chatId, action) => {
+    telegram.actions.push([chatId, action])
+    order.push('typing')
+  }
+  const calls = { pause: [], resume: [], stop: [], send: [], detail: [] }
+  const logs = []
+  const logger = {
+    debug: (msg, data) => logs.push({ level: 'debug', msg, data }),
+    info: (msg, data) => logs.push({ level: 'info', msg, data }),
+    warn: (msg, data) => logs.push({ level: 'warn', msg, data }),
+    error: (msg, data) => logs.push({ level: 'error', msg, data }),
+  }
+  const state = { detail: detail ?? { session: { id: session, isRunning: true } } }
+  const impl = {
+    sendMessage: async () => ({}),
+    stopSession: async () => ({ success: true }),
+    pauseSession: async () => ({ success: true, pauseState: 'pending' }),
+    resumeSession: async () => ({ success: true, pauseState: 'resuming' }),
+    getSessionDetail: async () => {
+      if (state.detail instanceof Error) throw state.detail
+      return state.detail
+    },
+    ...rest,
+  }
+  const restObj = {
+    async getLocale() {
+      return locale
+    },
+    async sendMessage(sessionId, content, attachments, ...more) {
+      calls.send.push([sessionId, content, attachments])
+      order.push(`send:${content}`)
+      return impl.sendMessage(sessionId, content, attachments, ...more)
+    },
+    async stopSession(sessionId) {
+      calls.stop.push(sessionId)
+      return impl.stopSession(sessionId)
+    },
+    async pauseSession(sessionId) {
+      calls.pause.push(sessionId)
+      return impl.pauseSession(sessionId)
+    },
+    async resumeSession(sessionId) {
+      calls.resume.push(sessionId)
+      return impl.resumeSession(sessionId)
+    },
+    getSessionDetail(sessionId) {
+      calls.detail.push(sessionId)
+      order.push('detail')
+      return impl.getSessionDetail(sessionId)
+    },
+  }
+  if (impl.getSessionDetail === null) delete restObj.getSessionDetail
+  const ms = multiSubscribe()
+  const conv = new Conversation({
+    chatId: 1,
+    telegram,
+    rest: restObj,
+    logger,
+    subscribe: ms.subscribe,
+    follow: typeof follow === 'function' ? follow : () => follow,
+    timer,
+    turnTimeoutMs: 1000,
+  })
+  conv._locale = locale
+  if (session) {
+    conv.state.sessionId = session
+    conv.state.stage = 'active'
+  }
+  const M = PAUSE_TEXTS[locale]
+  const texts = () => telegram.sent.map((m) => m.text)
+  const c = {
+    conv,
+    telegram,
+    timer,
+    calls,
+    logs,
+    order,
+    M,
+    texts,
+    count: (text) => texts().filter((t) => t === text).length,
+    actions: () => telegram.actions.length,
+    tickAll: () => {
+      for (let id = 1; id <= 50; id++) timer._tick(id)
+    },
+    // Fire every armed timeout (the turn watchdog, the watcher's silence timer).
+    fireTimeouts: () => {
+      const n = armed
+      for (let id = 1; id <= n; id++) timer._fireTimeout(id)
+    },
+    armed: () => armed,
+    setDetail: (d) => (state.detail = d),
+    pauseTexts: () => texts().filter((t) => PAUSE_MESSAGE_KEYS.some((k) => M[k] === t)),
+    ...ms,
+  }
+  return c
+}
+
+// A turn started from Telegram on s1 (follow off: the only subscription is the turn's).
+async function startTurn(c, content = 'go') {
+  const p = c.conv.runTurn('s1', content)
+  p.catch(() => {})
+  assert.ok(await until(() => c.calls.send.length > 0 && c.open().length > 0), 'the turn should have started')
+  const ev = c.open().at(-1).onEvent
+  ev({ type: 'session.running', payload: { isRunning: true } })
+  await sleep(5)
+  return { p, ev }
+}
+
+// Criterion 9's setup: a turn from Telegram, /pause, then pending → paused.
+async function pausedTurn(c, before) {
+  const turn = await startTurn(c)
+  await before?.(turn.ev)
+  await command(c.conv, '/pause')
+  turn.ev(pauseEvent('pending'))
+  turn.ev(pauseEvent('paused'))
+  await sleep(10)
+  assert.equal(c.count(c.M.paused), 1, `given criterion 9 (turn paused), got: ${JSON.stringify(c.texts())}`)
+  return turn
+}
+
+// Criterion 28's setup: no turn, OpenFox says s1 is paused, the user sends `hello`.
+async function helloOnPausedSession(c) {
+  const p = c.conv.handleText('hello')
+  p.catch(() => {})
+  assert.ok(await until(() => c.calls.send.length === 1), 'hello should be posted')
+  await sleep(10)
+  assert.equal(c.count(c.M.paused_queued), 1, `paused_queued expected, got: ${JSON.stringify(c.texts())}`)
+  const ev = c.open().at(-1).onEvent
+  return { p, ev }
+}
+
+// A runtime for chat 7 (user 1) whose saved active session is s1, with the
+// first getSessionDetail read controlled by the test.
+function pauseRuntime({ rest = {}, follow, auth = { userId: 1 } } = {}) {
+  const telegram = fakeTelegram()
+  let actions = 0
+  telegram.sendChatAction = async () => {
+    actions++
+  }
+  const read = deferred()
+  const h = { telegram, read, detail: [], sends: [], stops: [], pauses: [], resumes: [], logs: [] }
+  const ms = multiSubscribe()
+  const restObj = runtimeRest({
+    async getSessionDetail(id) {
+      h.detail.push(id)
+      if (h.detail.length === 1) return read.promise
+      return rest.laterDetail ?? { session: { id, isRunning: false } }
+    },
+    async sendMessage(sessionId, content, attachments) {
+      h.sends.push(content)
+      return rest.sendMessage ? rest.sendMessage(sessionId, content, attachments) : {}
+    },
+    async stopSession(id) {
+      h.stops.push(id)
+      return rest.stopSession ? rest.stopSession(id) : { success: true }
+    },
+    async pauseSession(id) {
+      h.pauses.push(id)
+      return { success: true, pauseState: 'pending' }
+    },
+    async resumeSession(id) {
+      h.resumes.push(id)
+      return { success: true, pauseState: 'resuming' }
+    },
+  })
+  const storage = {
+    get: (k) => (k === 'chat:7' ? JSON.stringify({ projectId: 'p1', sessionId: 's1' }) : undefined),
+    set() {},
+  }
+  const logger = {
+    debug() {},
+    info() {},
+    warn: (msg, data) => h.logs.push({ level: 'warn', msg, data }),
+    error: (msg, data) => h.logs.push({ level: 'error', msg, data }),
+  }
+  const r = createRuntime({ telegram, rest: restObj, subscribe: ms.subscribe, logger, auth, storage, follow })
+  r.start()
+  let updateId = 0
+  h.r = r
+  h.push = (text, from = auth.userId ?? 1) =>
+    telegram._push({ update_id: ++updateId, message: { chat: { id: 7 }, from: { id: from }, text } })
+  h.running = () => Boolean(r.status().chats.find((x) => x.chatId === 7)?.running)
+  h.actions = () => actions
+  h.texts = () => telegram.sent.map((m) => m.text)
+  h.open = ms.open
+  return h
+}
+
+describe('#2 pause/resume', () => {
+  // --- REST client ---------------------------------------------------------
+
+  test('AC1 — pauseSession POSTs to the pause endpoint and resolves the answer', async () => {
+    const requests = []
+    const rest = new OpenFoxRestClient({
+      baseUrl: 'http://x',
+      fetchImpl: async (url, init) => {
+        requests.push({ url: String(url), method: init.method })
+        return { status: 200, json: async () => ({ success: true, pauseState: 'pending' }) }
+      },
+    })
+    assert.equal(typeof rest.pauseSession, 'function', 'pauseSession is not a function')
+    const res = await rest.pauseSession('s 1')
+    assert.deepEqual(requests, [{ url: 'http://x/api/sessions/s%201/pause', method: 'POST' }])
+    assert.deepEqual(res, { success: true, pauseState: 'pending' })
+  })
+
+  test('AC2 — resumeSession POSTs to the resume endpoint and resolves the answer', async () => {
+    const requests = []
+    const rest = new OpenFoxRestClient({
+      baseUrl: 'http://x',
+      fetchImpl: async (url, init) => {
+        requests.push({ url: String(url), method: init.method })
+        return { status: 200, json: async () => ({ success: true, pauseState: 'resuming' }) }
+      },
+    })
+    assert.equal(typeof rest.resumeSession, 'function', 'resumeSession is not a function')
+    const res = await rest.resumeSession('s1')
+    assert.deepEqual(requests, [{ url: 'http://x/api/sessions/s1/resume', method: 'POST' }])
+    assert.deepEqual(res, { success: true, pauseState: 'resuming' })
+  })
+
+  test('AC3 — pause and resume errors keep their status and OpenFox message', async () => {
+    const rest = new OpenFoxRestClient({
+      baseUrl: 'http://x',
+      fetchImpl: async (url) => ({
+        status: 409,
+        json: async () => ({ error: String(url).endsWith('/resume') ? 'Nothing to resume' : 'Session is not running' }),
+      }),
+    })
+    assert.equal(typeof rest.resumeSession, 'function', 'resumeSession is not a function')
+    assert.equal(typeof rest.pauseSession, 'function', 'pauseSession is not a function')
+    await assert.rejects(() => rest.resumeSession('s1'), { status: 409, message: 'OpenFox 409: Nothing to resume' })
+    await assert.rejects(() => rest.pauseSession('s1'), { status: 409, message: 'OpenFox 409: Session is not running' })
+  })
+
+  // --- Command list ----------------------------------------------------------
+
+  test('AC4 — /pause and /resume are in the "/" list right after stop, FR and EN', async () => {
+    const at = (list) => list.findIndex((c) => c.command === 'stop')
+    const fr = at(BOT_COMMANDS)
+    const en = at(BOT_COMMANDS_EN)
+    assert.deepEqual(BOT_COMMANDS[fr + 1], { command: 'pause', description: "Mettre l'agent en pause" })
+    assert.deepEqual(BOT_COMMANDS[fr + 2], { command: 'resume', description: "Reprendre l'agent en pause" })
+    assert.deepEqual(BOT_COMMANDS_EN[en + 1], { command: 'pause', description: 'Pause the agent' })
+    assert.deepEqual(BOT_COMMANDS_EN[en + 2], { command: 'resume', description: 'Resume the paused agent' })
+    assert.equal(fr, en, 'same positions')
+    assert.deepEqual(
+      BOT_COMMANDS.map((c) => c.command),
+      BOT_COMMANDS_EN.map((c) => c.command),
+    )
+    const calls = []
+    await registerBotCommands({ setMyCommands: async (commands, opts) => calls.push({ commands, opts }) }, noopLogger)
+    assert.deepEqual(calls, [
+      { commands: BOT_COMMANDS, opts: {} },
+      { commands: BOT_COMMANDS_EN, opts: { languageCode: 'en' } },
+    ])
+    for (const { commands } of calls) {
+      const names = commands.map((c) => c.command)
+      assert.ok(names.includes('pause') && names.includes('resume'), JSON.stringify(names))
+    }
+  })
+
+  test('AC5 — no pause or resume key in the keyboard', async () => {
+    assert.deepEqual(KEYS, { start: '▶️ start', stop: '⏹ stop', agents: '🤖 agents', status: '📊 status' })
+    const c = pauseConv()
+    await c.conv.handleText('/continue s1')
+    assert.deepEqual(c.telegram.sent.at(-1).extra.reply_markup.keyboard, [
+      ['▶️ start', '⏹ stop', '🤖 agents', '📊 status'],
+    ])
+    const none = pauseConv({ session: null })
+    await none.conv.handleText('hello')
+    assert.deepEqual(none.telegram.sent.at(-1).extra.reply_markup.keyboard, [['▶️ start']])
+  })
+
+  // --- /pause ----------------------------------------------------------------
+
+  for (const locale of LOCALES) {
+    test(`AC6 — /pause targets only the active session during a Telegram turn (${locale})`, async () => {
+      const c = pauseConv({ locale })
+      const { p } = await startTurn(c)
+      await command(c.conv, '/pause')
+      await sleep(10)
+      assert.deepEqual(c.calls.pause, ['s1'])
+      assert.deepEqual(c.calls.stop, [])
+      assert.equal(c.calls.send.length, 1, '/pause is not forwarded nor queued')
+      assert.equal(c.conv.isTurnRunning(), true, 'the turn is not ended')
+      assert.equal(c.count(c.M.pause_requested), 1, JSON.stringify(c.texts()))
+      c.conv.stopTurn()
+      await p
+    })
+  }
+
+  test('AC7 — /pause and /resume are handled at once by the runtime, not behind the running turn', async () => {
+    const telegram = fakeTelegram()
+    const pauses = []
+    const resumes = []
+    const sends = []
+    const rest = runtimeRest({
+      async getSessionDetail() {
+        return { session: { isRunning: true } }
+      },
+      async sendMessage(sessionId, content) {
+        sends.push(content)
+        return {}
+      },
+      async pauseSession(id) {
+        pauses.push(id)
+        return { success: true, pauseState: 'pending' }
+      },
+      async resumeSession(id) {
+        resumes.push(id)
+        return { success: true, pauseState: 'none' }
+      },
+    })
+    const { subscribe, registered } = fakeSubscribe()
+    const r = createRuntime({ telegram, rest, subscribe, logger: noopLogger, auth: { userId: 1 } })
+    r.start()
+    try {
+      telegram._push({ update_id: 1, message: { chat: { id: 7 }, from: { id: 1 }, text: '/send s1 go' } })
+      assert.ok(await until(() => sends.length === 1 && registered.length > 0), 'the turn should have started')
+      telegram._push({ update_id: 2, message: { chat: { id: 7 }, from: { id: 1 }, text: '/pause' } })
+      assert.ok(await until(() => pauses.length === 1), '/pause must be handled while the turn runs')
+      assert.ok(r.status().chats.find((x) => x.chatId === 7).running, 'the turn still runs')
+      telegram._push({ update_id: 3, message: { chat: { id: 7 }, from: { id: 1 }, text: '/resume' } })
+      assert.ok(await until(() => resumes.length === 1), '/resume must be handled while the turn runs')
+      assert.deepEqual(pauses, ['s1'])
+      assert.deepEqual(resumes, ['s1'])
+      assert.deepEqual(sends, ['go'], 'neither command is forwarded to OpenFox nor queued')
+    } finally {
+      r.stop()
+    }
+    // isCommand('/pause') and isCommand('/resume'): a command interrupts a pending stage.
+    for (const cmd of ['/pause', '/resume']) {
+      const created = []
+      const c = pauseConv({
+        rest: {
+          resumeSession: async () => ({ success: true, pauseState: 'none' }),
+        },
+      })
+      c.conv.rest.createProject = async (name) => {
+        created.push(name)
+        return { id: 'p', name }
+      }
+      c.conv.state.stage = 'new_project_name'
+      await command(c.conv, cmd)
+      assert.deepEqual(created, [], `${cmd} must not be taken as a project name`)
+      assert.equal(c.calls.send.length, 0)
+      assert.equal(c.calls[cmd === '/pause' ? 'pause' : 'resume'].length, 1, `${cmd} must be run as a command`)
+    }
+  })
+
+  test('AC8 — /pause of a turn started elsewhere calls pauseSession without a local guess', async () => {
+    const c = pauseConv({ rest: { getSessionDetail: null } })
+    await command(c.conv, '/pause')
+    assert.deepEqual(c.calls.pause, ['s1'])
+    assert.equal(c.count(c.M.pause_requested), 1, JSON.stringify(c.texts()))
+    const withDetail = pauseConv({ detail: { session: { id: 's1', isRunning: true } } })
+    await command(withDetail.conv, '/pause')
+    assert.deepEqual(withDetail.calls.pause, ['s1'])
+    assert.equal(withDetail.count(withDetail.M.pause_requested), 1)
+  })
+
+  for (const locale of LOCALES) {
+    test(`AC9 — pending → paused is announced once (${locale})`, async () => {
+      const c = pauseConv({ locale })
+      const { p, ev } = await startTurn(c)
+      await command(c.conv, '/pause')
+      await sleep(10)
+      const afterPause = c.telegram.sent.length
+      ev(pauseEvent('pending'))
+      await sleep(10)
+      assert.equal(c.telegram.sent.length, afterPause, 'nothing is sent for pending')
+      ev(pauseEvent('paused'))
+      await sleep(10)
+      assert.equal(c.count(c.M.paused), 1, JSON.stringify(c.texts()))
+      ev(pauseEvent('paused'))
+      await sleep(10)
+      assert.equal(c.count(c.M.paused), 1, 'a repeated paused sends nothing more')
+      assert.equal(c.telegram.sent.length, afterPause + 1)
+      c.conv.stopTurn()
+      await p
+    })
+  }
+
+  test('AC10 — the typing loop stops while paused and restarts on resuming', async () => {
+    const c = pauseConv()
+    const { p, ev } = await pausedTurn(c)
+    const base = c.actions()
+    c.tickAll()
+    c.tickAll()
+    assert.equal(c.actions(), base, 'no typing while paused')
+    ev(pauseEvent('resuming'))
+    assert.equal(c.actions(), base + 1, 'one sendChatAction at once')
+    c.tickAll()
+    assert.equal(c.actions(), base + 2, 'then one per tick')
+    assert.ok(c.telegram.actions.every(([chatId, a]) => chatId === 1 && a === 'typing'))
+    ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+    assert.ok(await settledSoon(p))
+    c.tickAll()
+    assert.equal(c.actions(), base + 2, 'no typing after the turn')
+  })
+
+  for (const type of ['chat.delta', 'chat.tool_call']) {
+    test(`AC10 — a ${type} event while paused restarts the typing loop`, async () => {
+      const c = pauseConv()
+      const { p, ev } = await pausedTurn(c)
+      const base = c.actions()
+      c.tickAll()
+      assert.equal(c.actions(), base, 'no typing while paused')
+      ev(
+        type === 'chat.delta'
+          ? { type, payload: { messageId: 'm1', content: 'x' } }
+          : { type, payload: { callId: 'k1', tool: 'read_file', args: { path: 'a' } } },
+      )
+      assert.equal(c.actions(), base + 1, 'one sendChatAction at once')
+      c.tickAll()
+      assert.equal(c.actions(), base + 2, 'then one per tick')
+      c.conv.stopTurn()
+      await p
+    })
+  }
+
+  test('AC10 — none after paused in a turn only clears the pause: no typing, no message', async () => {
+    const c = pauseConv()
+    const { p, ev } = await pausedTurn(c)
+    const base = c.actions()
+    const sent = c.telegram.sent.length
+    ev(pauseEvent('none'))
+    await sleep(10)
+    assert.equal(c.actions(), base, 'no sendChatAction at once')
+    c.tickAll()
+    c.tickAll()
+    assert.equal(c.actions(), base, 'nor on the next ticks')
+    assert.equal(c.telegram.sent.length, sent, 'no Telegram message')
+    ev({ type: 'chat.delta', payload: { messageId: 'm1', content: 'fin' } })
+    ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+    assert.ok(await settledSoon(p), 'the turn ends on chat.done')
+    assert.equal(c.count('fin'), 1)
+  })
+
+  test('AC11 — a paused turn does not time out', async () => {
+    const c = pauseConv()
+    const { p } = await pausedTurn(c)
+    c.setDetail({ session: { isRunning: true, pauseState: 'paused' } })
+    const armed = c.armed()
+    c.fireTimeouts()
+    await sleep(20)
+    assert.equal(c.conv.isTurnRunning(), true, 'the turn is not ended')
+    assert.equal(c.count(c.M.turn_timeout), 0)
+    assert.ok(c.armed() > armed, 'the watchdog is re-armed')
+    c.conv.stopTurn()
+    await p
+  })
+
+  for (const locale of LOCALES) {
+    test(`AC12 — /pause and /resume with no active session say so with the start keyboard (${locale})`, async () => {
+      for (const cmd of ['/pause', '/resume']) {
+        const c = pauseConv({ locale, session: null })
+        await command(c.conv, cmd)
+        assert.deepEqual(c.calls.pause, [])
+        assert.deepEqual(c.calls.resume, [])
+        assert.equal(c.calls.send.length, 0, `${cmd} must not be forwarded`)
+        const last = c.telegram.sent.at(-1)
+        assert.equal(last?.text, c.M.no_active_session)
+        assert.deepEqual(last.extra?.reply_markup?.keyboard, [['▶️ start']])
+      }
+    })
+  }
+
+  for (const locale of LOCALES) {
+    test(`AC13 — /pause answered 409 "Session is not running" says there is nothing to pause (${locale})`, async () => {
+      for (const message of ['OpenFox 409: Session is not running', 'OpenFox 409: Something else']) {
+        const c = pauseConv({
+          locale,
+          rest: {
+            pauseSession: async () => {
+              throw httpError(409, message)
+            },
+          },
+        })
+        await command(c.conv, '/pause')
+        assert.deepEqual(c.calls.pause, ['s1'])
+        assert.deepEqual(c.texts(), [c.M.nothing_to_pause], message)
+        assert.ok(!c.texts().some((t) => t.includes('OpenFox 409')))
+      }
+    })
+  }
+
+  for (const locale of LOCALES) {
+    test(`AC14 — /pause answered 409 "already in progress" says a pause is already there (${locale})`, async () => {
+      const c = pauseConv({
+        locale,
+        rest: {
+          pauseSession: async () => {
+            throw httpError(409, 'OpenFox 409: A pause is already in progress')
+          },
+        },
+      })
+      await command(c.conv, '/pause')
+      assert.deepEqual(c.calls.pause, ['s1'])
+      assert.deepEqual(c.texts(), [c.M.pause_already])
+    })
+  }
+
+  for (const locale of LOCALES) {
+    test(`AC15 — a network or server error on /pause is reported, logged, and keeps the turn (${locale})`, async () => {
+      for (const err of [
+        httpError(500, 'OpenFox 500: boom'),
+        httpError(undefined, 'fetch failed'),
+        httpError(404, 'OpenFox 404: Session not found'),
+      ]) {
+        const c = pauseConv({
+          locale,
+          rest: {
+            pauseSession: async () => {
+              throw err
+            },
+          },
+        })
+        const { p } = await startTurn(c)
+        await command(c.conv, '/pause')
+        await sleep(10)
+        assert.deepEqual(c.calls.pause, ['s1'])
+        assert.equal(c.count(c.M.pause_failed.replace('{err}', err.message)), 1, JSON.stringify(c.texts()))
+        assert.equal(c.conv.isTurnRunning(), true, 'the running turn is not ended')
+        assert.deepEqual(c.calls.stop, [])
+        const errors = c.logs.filter((l) => l.level === 'error')
+        assert.equal(errors.length, 1, JSON.stringify(errors))
+        assert.deepEqual(errors[0].data, { sessionId: 's1', error: err.message })
+        c.conv.stopTurn()
+        await p
+      }
+    })
+  }
+
+  // --- /resume ---------------------------------------------------------------
+
+  for (const locale of LOCALES) {
+    test(`AC16 — /resume continues the paused turn in the same thread (${locale})`, async () => {
+      const c = pauseConv({ locale })
+      const { p, ev } = await pausedTurn(c, async (e) => {
+        e({ type: 'chat.tool_call', payload: { callId: 't1', tool: 'read_file', args: { path: 'a.md' } } })
+        await sleep(10)
+      })
+      const progress = c.telegram.sent.find((m) => m.text.includes('a.md'))
+      assert.ok(progress, 'the progress message before the pause')
+      const progressId = 100 + c.telegram.sent.indexOf(progress)
+      await command(c.conv, '/resume')
+      await sleep(10)
+      assert.deepEqual(c.calls.resume, ['s1'])
+      assert.equal(c.count(c.M.resumed), 1, JSON.stringify(c.texts()))
+      assert.equal(c.calls.send.length, 1, 'no new turn')
+      c.telegram.edits.length = 0
+      ev({ type: 'chat.tool_call', payload: { callId: 't2', tool: 'read_file', args: { path: 'b.md' } } })
+      ev({ type: 'chat.tool_result', payload: { callId: 't2', result: { success: true } } })
+      await sleep(10)
+      assert.ok(c.telegram.edits.length > 0, 'the progress message is edited')
+      assert.ok(
+        c.telegram.edits.every((e) => e.messageId === progressId),
+        `same message_id ${progressId}: ${JSON.stringify(c.telegram.edits)}`,
+      )
+      assert.ok(c.telegram.edits.at(-1).text.includes('b.md'))
+      ev({ type: 'chat.delta', payload: { messageId: 'm1', content: 'final answer' } })
+      ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+      assert.ok(await settledSoon(p))
+      assert.equal(c.count('final answer'), 1)
+      assert.equal(c.calls.send.length, 1)
+    })
+  }
+
+  for (const locale of LOCALES) {
+    test(`AC17 — /resume cancels a pending pause (${locale})`, async () => {
+      const c = pauseConv({ locale, rest: { resumeSession: async () => ({ success: true, pauseState: 'none' }) } })
+      const { p, ev } = await startTurn(c)
+      await command(c.conv, '/pause')
+      ev(pauseEvent('pending'))
+      await sleep(10)
+      await command(c.conv, '/resume')
+      await sleep(10)
+      assert.deepEqual(c.calls.resume, ['s1'])
+      assert.equal(c.count(c.M.pause_cancelled), 1, JSON.stringify(c.texts()))
+      assert.equal(c.count(c.M.resumed), 0)
+      const sent = c.telegram.sent.length
+      ev(pauseEvent('none'))
+      await sleep(10)
+      assert.equal(c.telegram.sent.length, sent, 'the later none sends nothing')
+      assert.equal(c.count(c.M.paused), 0)
+      c.conv.stopTurn()
+      await p
+    })
+  }
+
+  for (const locale of LOCALES) {
+    test(`AC18 — /resume answered 409 says there is nothing to resume (${locale})`, async () => {
+      const c = pauseConv({
+        locale,
+        rest: {
+          resumeSession: async () => {
+            throw httpError(409, 'OpenFox 409: Nothing to resume')
+          },
+        },
+      })
+      await command(c.conv, '/resume')
+      assert.deepEqual(c.calls.resume, ['s1'])
+      assert.deepEqual(c.texts(), [c.M.nothing_to_resume])
+      assert.ok(!c.texts().some((t) => t.includes('OpenFox 409')))
+    })
+  }
+
+  for (const locale of LOCALES) {
+    test(`AC19 — a network or server error on /resume is reported, logged, and keeps the turn (${locale})`, async () => {
+      for (const err of [httpError(502, 'OpenFox 502: bad gateway'), httpError(undefined, 'fetch failed')]) {
+        const c = pauseConv({
+          locale,
+          rest: {
+            resumeSession: async () => {
+              throw err
+            },
+          },
+        })
+        const { p } = await pausedTurn(c)
+        await command(c.conv, '/resume')
+        await sleep(10)
+        assert.deepEqual(c.calls.resume, ['s1'])
+        assert.equal(c.count(c.M.resume_failed.replace('{err}', err.message)), 1, JSON.stringify(c.texts()))
+        assert.equal(c.conv.isTurnRunning(), true, 'the turn is not ended')
+        const errors = c.logs.filter((l) => l.level === 'error')
+        assert.equal(errors.length, 1, JSON.stringify(errors))
+        assert.deepEqual(errors[0].data, { sessionId: 's1', error: err.message })
+        c.conv.stopTurn()
+        await p
+      }
+    })
+  }
+
+  // --- Pause state transitions ----------------------------------------------
+
+  test('AC20 — the turn ends while a pause is pending: the answer comes, no pause message', async () => {
+    const c = pauseConv()
+    const { p, ev } = await startTurn(c)
+    await command(c.conv, '/pause')
+    await sleep(10)
+    assert.deepEqual(c.calls.pause, ['s1'])
+    ev(pauseEvent('pending'))
+    ev(pauseEvent('none'))
+    ev({ type: 'chat.delta', payload: { messageId: 'm1', content: 'the answer' } })
+    ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+    assert.ok(await settledSoon(p), 'the turn ends on chat.done')
+    assert.equal(c.count('the answer'), 1)
+    assert.deepEqual(c.pauseTexts(), [c.M.pause_requested], 'only the /pause confirmation')
+  })
+
+  test('AC21 — resuming → none after /resume sends nothing', async () => {
+    const c = pauseConv()
+    const { p, ev } = await pausedTurn(c)
+    await command(c.conv, '/resume')
+    await sleep(10)
+    assert.equal(c.count(c.M.resumed), 1)
+    const sent = c.telegram.sent.length
+    ev(pauseEvent('resuming'))
+    ev(pauseEvent('none'))
+    await sleep(10)
+    assert.equal(c.telegram.sent.length, sent)
+    c.conv.stopTurn()
+    await p
+  })
+
+  test('AC22 — follow mode: a paused OpenFox turn is announced once and its typing stops', async () => {
+    let on = true
+    const c = pauseConv({ follow: () => on })
+    c.conv.syncWatcher()
+    await sleep(10)
+    const ev = c.open()[0].onEvent
+    ev({ type: 'session.running', payload: { isRunning: true } })
+    assert.ok(c.actions() > 0, 'the watcher types while the agent runs')
+    ev(pauseEvent('paused'))
+    await sleep(10)
+    assert.equal(c.count(c.M.paused), 1, JSON.stringify(c.texts()))
+    let base = c.actions()
+    c.tickAll()
+    assert.equal(c.actions(), base, 'the watcher typing stops')
+    ev(pauseEvent('none'))
+    c.tickAll()
+    assert.equal(c.actions(), base, 'none never starts typing')
+    ev(pauseEvent('paused'))
+    await sleep(10)
+    base = c.actions()
+    ev(pauseEvent('resuming'))
+    assert.equal(c.actions(), base + 1, 'resuming restarts the watcher typing at once')
+    c.tickAll()
+    assert.equal(c.actions(), base + 2)
+    for (const restart of [
+      { type: 'chat.delta', payload: { messageId: 'w1', content: 'x' } },
+      { type: 'chat.tool_call', payload: { callId: 'wc1', tool: 'read_file', args: { path: 'a' } } },
+    ]) {
+      const d = pauseConv({ follow: true })
+      d.conv.syncWatcher()
+      await sleep(10)
+      const e = d.open()[0].onEvent
+      e({ type: 'session.running', payload: { isRunning: true } })
+      e(pauseEvent('paused'))
+      await sleep(10)
+      const b = d.actions()
+      d.tickAll()
+      assert.equal(d.actions(), b, 'stopped while paused')
+      e(restart)
+      assert.equal(d.actions(), b + 1, `${restart.type} restarts the watcher typing`)
+    }
+    // Follow mode off: nothing for any session.pause outside a Telegram turn.
+    on = false
+    const sent = c.telegram.sent.length
+    for (const s of ['pending', 'paused', 'resuming', 'none']) ev(pauseEvent(s))
+    await sleep(10)
+    assert.equal(c.telegram.sent.length, sent)
+  })
+
+  test('AC23 — a watcher set up on an already-paused session stays silent', async () => {
+    const c = pauseConv({ follow: true, detail: { session: { id: 's1', isRunning: true, pauseState: 'paused' } } })
+    c.conv.syncWatcher()
+    await sleep(10)
+    assert.deepEqual(c.calls.detail, ['s1'])
+    assert.equal(c.actions(), 0, 'no typing at once')
+    c.tickAll()
+    c.fireTimeouts()
+    await sleep(10)
+    c.tickAll()
+    assert.equal(c.actions(), 0, 'nor on the ticks, nor after the silence')
+    assert.deepEqual(c.texts(), [], 'no message (no paused)')
+    c.open()[0].onEvent(pauseEvent('resuming'))
+    assert.equal(c.actions(), 1, 'resuming starts the typing loop at once')
+    c.tickAll()
+    assert.equal(c.actions(), 2, 'then one per tick')
+  })
+
+  for (const leave of [
+    { type: 'chat.delta', payload: { messageId: 'w1', content: 'x' } },
+    { type: 'chat.tool_call', payload: { callId: 'wc1', tool: 'read_file', args: { path: 'a' } } },
+    pauseEvent('none'),
+  ]) {
+    const label = leave.type === 'session.pause' ? 'session.pause none' : leave.type
+    test(`AC23 — a watcher set up paused: ${label} ${label.endsWith('none') ? 'starts nothing' : 'starts typing'}`, async () => {
+      const c = pauseConv({ follow: true, detail: { session: { id: 's1', isRunning: true, pauseState: 'paused' } } })
+      c.conv.syncWatcher()
+      await sleep(10)
+      assert.equal(c.actions(), 0, 'no typing while set up paused')
+      c.open()[0].onEvent(leave)
+      if (label.endsWith('none')) {
+        c.tickAll()
+        assert.equal(c.actions(), 0)
+      } else {
+        assert.equal(c.actions(), 1)
+        c.tickAll()
+        assert.equal(c.actions(), 2)
+      }
+    })
+  }
+
+  test('AC23 — a watcher set up on a pending pause types at once, then a paused event stops it', async () => {
+    const c = pauseConv({ follow: true, detail: { session: { id: 's1', isRunning: true, pauseState: 'pending' } } })
+    c.conv.syncWatcher()
+    await sleep(10)
+    assert.equal(c.actions(), 1, 'typing at once')
+    c.open()[0].onEvent(pauseEvent('paused'))
+    await sleep(10)
+    assert.equal(c.count(c.M.paused), 1)
+    const base = c.actions()
+    c.tickAll()
+    assert.equal(c.actions(), base)
+  })
+
+  test('AC23 — a watcher set up on resuming, none, absent, idle or unreadable states behaves as today', async () => {
+    const cases = [
+      [{ session: { id: 's1', isRunning: true, pauseState: 'resuming' } }, true],
+      [{ session: { id: 's1', isRunning: true, pauseState: 'none' } }, true],
+      [{ session: { id: 's1', isRunning: true } }, true],
+      [{ session: { id: 's1', isRunning: false, pauseState: 'paused' } }, false],
+      [httpError(500, 'OpenFox 500: boom'), false],
+    ]
+    for (const [detail, typing] of cases) {
+      const c = pauseConv({ follow: true, detail })
+      c.conv.syncWatcher()
+      await sleep(10)
+      assert.equal(c.calls.detail.length, 1)
+      assert.equal(c.actions(), typing ? 1 : 0, JSON.stringify(detail.session ?? detail.message))
+      assert.deepEqual(c.texts(), [])
+    }
+  })
+
+  for (const order of [
+    ['running false', 'none'],
+    ['none', 'running false'],
+  ]) {
+    for (const setup of ['paused event', 'set up paused']) {
+      test(`AC24 — watcher paused (${setup}), then ${order.join(' then ')}: no typing, no message`, async () => {
+        const c = pauseConv({
+          follow: true,
+          detail:
+            setup === 'set up paused'
+              ? { session: { id: 's1', isRunning: true, pauseState: 'paused' } }
+              : { session: { id: 's1', isRunning: true } },
+        })
+        c.conv.syncWatcher()
+        await sleep(10)
+        const ev = c.open()[0].onEvent
+        if (setup === 'paused event') {
+          ev(pauseEvent('paused'))
+          await sleep(10)
+          assert.equal(c.count(c.M.paused), 1, 'given criterion 22')
+        }
+        const base = c.actions()
+        const sent = c.telegram.sent.length
+        for (const step of order) {
+          ev(step === 'none' ? pauseEvent('none') : { type: 'session.running', payload: { isRunning: false } })
+        }
+        await sleep(10)
+        assert.equal(c.actions(), base, 'no typing at once')
+        c.tickAll()
+        c.fireTimeouts()
+        await sleep(10)
+        c.tickAll()
+        assert.equal(c.actions(), base, 'nor on the ticks, nor after turnTimeoutMs')
+        assert.equal(c.telegram.sent.length, sent, 'no message')
+        if (setup === 'set up paused') assert.equal(base, 0, 'set up paused: never typed')
+      })
+    }
+  }
+
+  // --- /status ----------------------------------------------------------------
+
+  for (const locale of LOCALES) {
+    test(`AC25 — /status shows the pause state (${locale})`, async () => {
+      const M = PAUSE_TEXTS[locale]
+      const statusFor = async (session) => {
+        const telegram = fakeTelegram()
+        const conv = new Conversation({
+          chatId: 1,
+          telegram,
+          rest: sessionRest({ id: 's1', title: 'T', projectId: 'p1', mode: 'builder', ...session }),
+          logger: noopLogger,
+          subscribe: fakeSubscribe().subscribe,
+        })
+        conv._locale = locale
+        conv.state.projectId = 'p1'
+        conv.state.sessionId = 's1'
+        conv.state.stage = 'active'
+        await conv.handleText('/status')
+        return telegram.sent.at(-1).text.split('\n')
+      }
+      const activity = (lines) => lines.find((l) => l.startsWith('⏳'))
+      const baseline = await statusFor({ isRunning: true })
+      assert.equal(activity(baseline), M.activity_prefix + M.status_running)
+      const cases = [
+        [{ isRunning: true, pauseState: 'paused' }, M.status_paused],
+        [{ isRunning: true, pauseState: 'pending' }, M.status_pause_pending],
+        [{ isRunning: true, pauseState: 'resuming' }, M.status_running],
+        [{ isRunning: true, pauseState: 'none' }, M.status_running],
+        [{ isRunning: false, pauseState: 'paused' }, M.status_idle],
+        [{ isRunning: false, pauseState: 'pending' }, M.status_idle],
+      ]
+      for (const [session, expected] of cases) {
+        const lines = await statusFor(session)
+        assert.equal(activity(lines), M.activity_prefix + expected, JSON.stringify(session))
+        assert.deepEqual(
+          lines.filter((l) => !l.startsWith('⏳')),
+          baseline.filter((l) => !l.startsWith('⏳')),
+          'the other lines are unchanged',
+        )
+      }
+    })
+  }
+
+  // --- /stop and queued messages ------------------------------------------------
+
+  for (const locale of LOCALES) {
+    test(`AC26 — /stop on a paused turn stops it as usual (${locale})`, async () => {
+      const c = pauseConv({ locale })
+      const { p } = await pausedTurn(c)
+      await c.conv.handleText('/stop')
+      assert.deepEqual(c.calls.stop, ['s1'])
+      assert.deepEqual(c.calls.resume, [])
+      assert.ok(await settledSoon(p), 'the turn ends')
+      assert.equal(c.conv.isTurnRunning(), false)
+      assert.equal(c.count(c.M.stopped), 1)
+    })
+  }
+
+  test('AC26 — /stop without a Telegram turn stops a paused session', async () => {
+    const c = pauseConv({ detail: { session: { id: 's1', isRunning: true, pauseState: 'paused' } } })
+    await c.conv.handleText('/stop')
+    assert.deepEqual(c.calls.stop, ['s1'])
+    assert.deepEqual(c.calls.resume, [])
+    assert.equal(c.texts().at(-1), c.M.stopped)
+  })
+
+  for (const locale of LOCALES) {
+    test(`AC27 — a message, photo or file sent while paused is queued and does not resume (${locale})`, async () => {
+      const c = pauseConv({ locale })
+      c.telegram.downloadFile = async () => bytes('IMG')
+      const { p } = await pausedTurn(c)
+      await c.conv.handleText('look at the README first')
+      assert.deepEqual(c.calls.send.at(-1), ['s1', 'look at the README first', undefined])
+      assert.equal(c.calls.send.length, 2)
+      assert.equal(c.count(c.M.queued), 1)
+      await c.conv.handleFile({ fileId: 'f', filename: 'photo.jpg', mimeType: 'image/jpeg', size: 3 }, 'see')
+      assert.equal(c.calls.send.length, 3)
+      assert.equal(c.calls.send.at(-1)[1], 'see')
+      assert.equal(c.calls.send.at(-1)[2].length, 1)
+      assert.equal(c.count(c.M.queued), 2)
+      assert.deepEqual(c.calls.resume, [])
+      assert.equal(c.count(c.M.resumed), 0)
+      assert.equal(c.count(c.M.pause_cancelled), 0)
+      c.conv.stopTurn()
+      await p
+    })
+  }
+
+  // --- Turn started on an already-paused session ------------------------------
+
+  const PAUSED = { session: { id: 's1', isRunning: true, pauseState: 'paused' } }
+
+  for (const locale of LOCALES) {
+    test(`AC28 — plain text on an already-paused session is queued, says so, and does not type (${locale})`, async () => {
+      const c = pauseConv({ locale, detail: PAUSED })
+      const p = c.conv.handleText('hello')
+      p.catch(() => {})
+      assert.ok(await until(() => c.calls.send.length === 1), 'hello should be posted')
+      await sleep(10)
+      assert.deepEqual(c.calls.detail, ['s1'], 'the pause state is read once')
+      assert.ok(c.order.indexOf('detail') < c.order.indexOf('send:hello'), `read before the post: ${c.order}`)
+      assert.ok(!c.order.includes('typing'), `no typing: ${c.order}`)
+      assert.deepEqual(c.calls.send, [['s1', 'hello', undefined]])
+      assert.deepEqual(c.calls.resume, [])
+      assert.equal(c.conv._turn?.queued, 1, 'the turn counts its own message as queued')
+      assert.equal(c.count(c.M.paused_queued), 1, JSON.stringify(c.texts()))
+      assert.equal(c.count(c.M.paused), 0)
+      c.tickAll()
+      c.tickAll()
+      assert.equal(c.actions(), 0, 'no typing on the next ticks')
+      c.conv.stopTurn()
+      await settledSoon(p)
+    })
+  }
+
+  test('AC29 — leaving the pause (resuming) continues the turn, answered at the second chat.done', async () => {
+    const c = pauseConv({ detail: PAUSED })
+    const { p, ev } = await helloOnPausedSession(c)
+    const sent = c.telegram.sent.length
+    ev(pauseEvent('paused'))
+    await sleep(10)
+    assert.equal(c.telegram.sent.length, sent, 'a further paused sends nothing')
+    assert.equal(c.actions(), 0)
+    ev(pauseEvent('resuming'))
+    assert.equal(c.actions(), 1, 'typing at once')
+    c.tickAll()
+    assert.equal(c.actions(), 2, 'then one per tick')
+    ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+    await sleep(10)
+    assert.equal(c.conv.isTurnRunning(), true, 'the paused run’s chat.done does not end the turn')
+    ev({ type: 'chat.delta', payload: { messageId: 'm2', content: 'hi there' } })
+    ev({ type: 'chat.done', payload: { messageId: 'm2', reason: 'complete' } })
+    assert.ok(await settledSoon(p))
+    assert.equal(c.count('hi there'), 1)
+  })
+
+  for (const type of ['chat.delta', 'chat.tool_call']) {
+    test(`AC29 — a ${type} event ends the wait on an already-paused session and starts typing`, async () => {
+      const c = pauseConv({ detail: PAUSED })
+      const { p, ev } = await helloOnPausedSession(c)
+      assert.equal(c.actions(), 0)
+      ev(
+        type === 'chat.delta'
+          ? { type, payload: { messageId: 'm1', content: 'x' } }
+          : { type, payload: { callId: 'k1', tool: 'read_file', args: { path: 'a' } } },
+      )
+      assert.equal(c.actions(), 1)
+      c.tickAll()
+      assert.equal(c.actions(), 2)
+      c.conv.stopTurn()
+      await settledSoon(p)
+    })
+  }
+
+  test('AC29 — none while waiting on an already-paused session starts no typing', async () => {
+    const c = pauseConv({ detail: PAUSED })
+    const { p, ev } = await helloOnPausedSession(c)
+    const sent = c.telegram.sent.length
+    ev(pauseEvent('none'))
+    await sleep(10)
+    assert.equal(c.actions(), 0)
+    c.tickAll()
+    assert.equal(c.actions(), 0)
+    assert.equal(c.telegram.sent.length, sent)
+    c.conv.stopTurn()
+    await settledSoon(p)
+  })
+
+  test('AC29 — /resume while waiting on an already-paused session resumes without a second post', async () => {
+    const c = pauseConv({ detail: PAUSED })
+    const { p } = await helloOnPausedSession(c)
+    await command(c.conv, '/resume')
+    await sleep(10)
+    assert.deepEqual(c.calls.resume, ['s1'])
+    assert.equal(c.count(c.M.resumed), 1)
+    assert.equal(c.calls.send.length, 1, 'rest.sendMessage is not called a second time')
+    c.conv.stopTurn()
+    await settledSoon(p)
+  })
+
+  test('AC30 — the turn ends on the answer to its own message, not on the paused run’s chat.done', async () => {
+    const c = pauseConv({ detail: PAUSED })
+    const { p, ev } = await helloOnPausedSession(c)
+    let resolved = false
+    p.then(() => (resolved = true))
+    ev(pauseEvent('resuming'))
+    ev({ type: 'chat.delta', payload: { messageId: 'm1', content: 'old' } })
+    ev({ type: 'chat.done', payload: { reason: 'complete', messageId: 'm1' } })
+    await sleep(20)
+    assert.equal(c.conv.isTurnRunning(), true, 'still running after the first chat.done')
+    assert.equal(c.conv._turn?.queued, 0, 'turn.queued went from 1 to 0')
+    assert.equal(resolved, false)
+    ev({ type: 'chat.delta', payload: { messageId: 'm2', content: 'answer to hello' } })
+    ev({ type: 'chat.done', payload: { reason: 'complete', messageId: 'm2' } })
+    assert.ok(await settledSoon(p))
+    assert.equal(c.conv.isTurnRunning(), false)
+    const answers = c.texts().filter((t) => t === 'old' || t === 'answer to hello')
+    assert.deepEqual(answers, ['old', 'answer to hello'])
+    const actions = c.actions()
+    c.tickAll()
+    assert.equal(c.actions(), actions, 'no sendChatAction after the second chat.done')
+  })
+
+  for (const file of [
+    { fileId: 'f', filename: 'photo.jpg', mimeType: 'image/jpeg', size: 3 },
+    { fileId: 'f', filename: 'doc.pdf', mimeType: 'application/pdf', size: 3 },
+  ]) {
+    test(`AC31 — a ${file.mimeType} sent on an already-paused session follows the same rule`, async () => {
+      const c = pauseConv({ detail: PAUSED })
+      let downloads = 0
+      c.telegram.downloadFile = async () => {
+        downloads++
+        return bytes('IMG')
+      }
+      const p = c.conv.handleFile(file, 'look')
+      p.catch(() => {})
+      assert.ok(await until(() => c.calls.send.length === 1))
+      await sleep(10)
+      assert.equal(downloads, 1)
+      assert.deepEqual(c.calls.detail, ['s1'])
+      assert.ok(c.order.indexOf('detail') < c.order.indexOf('send:look'))
+      const attachment = toAttachment({ bytes: bytes('IMG'), filename: file.filename, mimeType: file.mimeType })
+      assert.deepEqual(c.calls.send, [['s1', 'look', [attachment]]])
+      assert.equal(c.count(c.M.paused_queued), 1, JSON.stringify(c.texts()))
+      c.tickAll()
+      assert.equal(c.actions(), 0, 'no typing until the pause ends')
+      c.open().at(-1).onEvent(pauseEvent('resuming'))
+      assert.equal(c.actions(), 1)
+      c.conv.stopTurn()
+      await settledSoon(p)
+    })
+  }
+
+  const PENDING = { session: { id: 's1', isRunning: true, pauseState: 'pending' } }
+
+  test('AC32 — pending: the turn types at once, counts its message as queued, and a paused event stops it', async () => {
+    const c = pauseConv({ detail: PENDING })
+    const p = c.conv.handleText('hello')
+    p.catch(() => {})
+    assert.ok(await until(() => c.calls.send.length === 1))
+    await sleep(10)
+    assert.deepEqual(c.calls.detail, ['s1'])
+    assert.ok(c.order.indexOf('detail') < c.order.indexOf('typing'), `read before typing: ${c.order}`)
+    assert.deepEqual(c.calls.send, [['s1', 'hello', undefined]])
+    assert.ok(c.actions() >= 1, 'typing at once')
+    assert.deepEqual(c.pauseTexts(), [], 'no pause message')
+    assert.equal(c.conv._turn?.queued, 1)
+    const ev = c.open().at(-1).onEvent
+    ev(pauseEvent('paused'))
+    await sleep(10)
+    assert.equal(c.count(c.M.paused), 1)
+    const base = c.actions()
+    c.tickAll()
+    assert.equal(c.actions(), base, 'paused stops the typing loop')
+    ev(pauseEvent('resuming'))
+    ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+    await sleep(10)
+    assert.equal(c.conv.isTurnRunning(), true, 'the first chat.done closes the run in progress')
+    ev({ type: 'chat.done', payload: { messageId: 'm2', reason: 'complete' } })
+    assert.ok(await settledSoon(p))
+  })
+
+  test('AC32 — pending: /resume answered none cancels the pause', async () => {
+    const c = pauseConv({
+      detail: PENDING,
+      rest: { resumeSession: async () => ({ success: true, pauseState: 'none' }) },
+    })
+    const p = c.conv.handleText('hello')
+    p.catch(() => {})
+    assert.ok(await until(() => c.calls.send.length === 1))
+    await sleep(10)
+    assert.deepEqual(c.calls.detail, ['s1'])
+    await command(c.conv, '/resume')
+    assert.equal(c.count(c.M.pause_cancelled), 1, JSON.stringify(c.texts()))
+    assert.equal(c.count(c.M.resumed), 0)
+    c.conv.stopTurn()
+    await settledSoon(p)
+  })
+
+  for (const detail of [
+    { session: { id: 's1', isRunning: true, pauseState: 'resuming' } },
+    { session: { id: 's1', isRunning: true, pauseState: 'none' } },
+    { session: { id: 's1', isRunning: true } },
+    { session: { id: 's1', isRunning: false, pauseState: 'paused' } },
+  ]) {
+    test(`AC32 — ${JSON.stringify(detail.session)}: the turn starts as today after one read`, async () => {
+      const c = pauseConv({ detail })
+      const p = c.conv.handleText('hello')
+      p.catch(() => {})
+      assert.ok(await until(() => c.calls.send.length === 1))
+      await sleep(10)
+      assert.deepEqual(c.calls.detail, ['s1'], 'the pause state is read once before the post')
+      assert.ok(c.order.indexOf('detail') < c.order.indexOf('send:hello'))
+      assert.deepEqual(c.calls.send, [['s1', 'hello', undefined]])
+      assert.ok(c.actions() >= 1, 'typing at once')
+      assert.deepEqual(c.pauseTexts(), [])
+      assert.equal(c.conv._turn?.queued, 0)
+      c.open()
+        .at(-1)
+        .onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+      assert.ok(await settledSoon(p), 'the first chat.done ends the turn')
+    })
+  }
+
+  for (const failure of ['OpenFox 500: boom', 'fetch failed', 'no getSessionDetail']) {
+    test(`AC33 — the pause state cannot be read (${failure}): the turn starts as today`, async () => {
+      const err = failure === 'fetch failed' ? httpError(undefined, failure) : httpError(500, failure)
+      const c = pauseConv({ rest: failure === 'no getSessionDetail' ? { getSessionDetail: null } : {} })
+      if (failure !== 'no getSessionDetail') c.setDetail(err)
+      const p = c.conv.handleText('hello')
+      assert.ok(await until(() => c.calls.send.length === 1))
+      await sleep(10)
+      if (failure !== 'no getSessionDetail') assert.deepEqual(c.calls.detail, ['s1'])
+      assert.deepEqual(c.calls.send, [['s1', 'hello', undefined]])
+      assert.ok(c.actions() >= 1, 'typing at once')
+      assert.deepEqual(c.texts(), [], 'nothing about the failure is sent')
+      c.open()
+        .at(-1)
+        .onEvent({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+      await p // no exception escapes forwardText()
+      if (failure !== 'no getSessionDetail') {
+        const warns = c.logs.filter((l) => l.msg === 'telegram: pause state unavailable')
+        assert.deepEqual(warns, [
+          { level: 'warn', msg: 'telegram: pause state unavailable', data: { sessionId: 's1', error: failure } },
+        ])
+      }
+    })
+  }
+
+  test('AC34 — the watchdog keeps a turn waiting on an already-paused session while OpenFox says it runs', async () => {
+    const c = pauseConv({ detail: PAUSED })
+    const { p } = await helloOnPausedSession(c)
+    const armed = c.armed()
+    const sent = c.telegram.sent.length
+    c.fireTimeouts()
+    await sleep(20)
+    assert.equal(c.conv.isTurnRunning(), true)
+    assert.equal(c.count(c.M.turn_timeout), 0)
+    assert.equal(c.telegram.sent.length, sent)
+    assert.equal(c.actions(), 0, 'no typing')
+    assert.ok(c.armed() > armed, 'the watchdog is re-armed')
+    c.conv.stopTurn()
+    await settledSoon(p)
+  })
+
+  for (const answer of ['isRunning false', 'read fails']) {
+    test(`AC34 — the watchdog ends a turn waiting on an already-paused session when ${answer}`, async () => {
+      const c = pauseConv({ detail: PAUSED })
+      const { p } = await helloOnPausedSession(c)
+      c.setDetail(answer === 'read fails' ? httpError(500, 'OpenFox 500: boom') : { session: { isRunning: false } })
+      c.fireTimeouts()
+      assert.ok(await settledSoon(p), 'the turn ends')
+      assert.equal(c.count(c.M.turn_timeout), 1)
+    })
+  }
+
+  test('AC35 — the turn counts as running while the pause state is read', async () => {
+    for (const outcome of ['resolve', 'reject']) {
+      const read = deferred()
+      const c = pauseConv({ rest: { getSessionDetail: () => read.promise } })
+      const p = c.conv.handleText('hello')
+      p.catch(() => {})
+      assert.ok(await until(() => c.calls.detail.length === 1, 300), 'getSessionDetail should be read first')
+      await sleep(10)
+      assert.deepEqual(c.calls.detail, ['s1'])
+      assert.equal(c.conv.isTurnRunning(), true)
+      assert.equal(c.calls.send.length, 0)
+      assert.equal(c.actions(), 0)
+      if (outcome === 'resolve') read.resolve({ session: { isRunning: true, pauseState: 'none' } })
+      else read.reject(httpError(500, 'OpenFox 500: boom'))
+      assert.ok(await until(() => c.calls.send.length === 1))
+      c.conv.stopTurn()
+      await settledSoon(p)
+    }
+  })
+
+  for (const outcome of ['none', 'pending', 'paused', 'reject']) {
+    test(`AC36 — /stop during the read: the message is never posted (read ${outcome})`, async () => {
+      const h = pauseRuntime()
+      try {
+        h.push('hello')
+        assert.ok(await until(() => h.detail.length === 1), 'the pause state should be read before the post')
+        assert.equal(h.running(), true)
+        h.push('/stop')
+        assert.ok(await until(() => h.stops.length === 1), '/stop is handled at once')
+        await sleep(20)
+        assert.deepEqual(h.stops, ['s1'])
+        assert.equal(h.detail.length, 1, 'stopActiveSession() is not used')
+        assert.equal(h.running(), false, 'the turn ends')
+        assert.equal(h.texts().filter((t) => t === PAUSE_TEXTS.fr.stopped).length, 1)
+        const sent = h.telegram.sent.length
+        if (outcome === 'reject') h.read.reject(httpError(500, 'OpenFox 500: boom'))
+        else h.read.resolve({ session: { id: 's1', isRunning: true, pauseState: outcome } })
+        await sleep(100)
+        assert.deepEqual(h.sends, [], 'hello is never posted')
+        assert.equal(h.actions(), 0, 'no typing')
+        assert.equal(h.telegram.sent.length, sent, 'no other message')
+        assert.equal(h.open().length, 0, 'every subscription of the turn is closed')
+        assert.ok(!h.logs.some((l) => l.msg === 'handleText failed'), JSON.stringify(h.logs))
+      } finally {
+        h.r.stop()
+      }
+    })
+  }
+
+  test('AC36 — /stop during the read: a text sent during the read is never posted either', async () => {
+    const h = pauseRuntime()
+    try {
+      h.push('hello')
+      assert.ok(await until(() => h.detail.length === 1), 'the pause state should be read before the post')
+      h.push('and the tests')
+      await sleep(100)
+      h.push('/stop')
+      assert.ok(await until(() => h.stops.length === 1))
+      h.read.resolve({ session: { id: 's1', isRunning: true, pauseState: 'none' } })
+      await sleep(100)
+      assert.deepEqual(h.sends, [])
+      assert.equal(h.running(), false)
+    } finally {
+      h.r.stop()
+    }
+  })
+
+  test('AC36 — /stop during the read when stopSession fails: the turn ends, nothing is posted, the error is shown', async () => {
+    const h = pauseRuntime({
+      rest: {
+        stopSession: async () => {
+          throw httpError(500, 'OpenFox 500: boom')
+        },
+      },
+    })
+    try {
+      h.push('hello')
+      assert.ok(await until(() => h.detail.length === 1), 'the pause state should be read before the post')
+      h.push('/stop')
+      assert.ok(await until(() => h.stops.length === 1))
+      await sleep(20)
+      assert.equal(h.running(), false)
+      assert.ok(h.texts().includes('⚠️ OpenFox 500: boom'), JSON.stringify(h.texts()))
+      assert.ok(!h.texts().includes(PAUSE_TEXTS.fr.stopped))
+      h.read.resolve({ session: { id: 's1', isRunning: true, pauseState: 'none' } })
+      await sleep(100)
+      assert.deepEqual(h.sends, [])
+    } finally {
+      h.r.stop()
+    }
+  })
+
+  // Criterion 37: hello's read pending, `and the tests` sent at once, then the read settles.
+  async function secondMessageDuringRead(h, post) {
+    h.push('hello')
+    assert.ok(await until(() => h.detail.length === 1), 'the pause state should be read before the post')
+    h.push('and the tests')
+    await sleep(100)
+    assert.deepEqual(h.sends, [], 'nothing is posted during the read')
+    return post
+  }
+
+  for (const outcome of ['none', 'reject']) {
+    test(`AC37 — a second message during the read is posted after the first, not after the turn (read ${outcome})`, async () => {
+      const post = deferred()
+      const h = pauseRuntime({ rest: { sendMessage: (s, content) => (content === 'hello' ? post.promise : {}) } })
+      try {
+        await secondMessageDuringRead(h, post)
+        if (outcome === 'reject') h.read.reject(httpError(500, 'OpenFox 500: boom'))
+        else h.read.resolve({ session: { id: 's1', isRunning: true, pauseState: 'none' } })
+        assert.ok(await until(() => h.sends.length === 1))
+        await sleep(50)
+        assert.deepEqual(h.sends, ['hello'], 'the second post waits for the first to resolve')
+        post.resolve({})
+        assert.ok(await until(() => h.sends.length === 2), 'posted without waiting for chat.done')
+        assert.deepEqual(h.sends, ['hello', 'and the tests'])
+        assert.ok(await until(() => h.texts().includes(PAUSE_TEXTS.fr.queued)))
+        const ev = h.open().at(-1).onEvent
+        ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+        await sleep(20)
+        assert.equal(h.running(), true, 'the queued message keeps the turn')
+        ev({ type: 'chat.done', payload: { messageId: 'm2', reason: 'complete' } })
+        assert.ok(await until(() => !h.running()), 'the second chat.done ends the turn')
+      } finally {
+        h.r.stop()
+      }
+    })
+  }
+
+  test('AC37 — read answers paused: hello then and the tests, both counted, the turn ends on the third chat.done', async () => {
+    const post = deferred()
+    const h = pauseRuntime({ rest: { sendMessage: (s, content) => (content === 'hello' ? post.promise : {}) } })
+    try {
+      await secondMessageDuringRead(h, post)
+      h.read.resolve(PAUSED)
+      assert.ok(await until(() => h.sends.length === 1))
+      await sleep(50)
+      assert.deepEqual(h.sends, ['hello'])
+      post.resolve({})
+      assert.ok(await until(() => h.sends.length === 2))
+      assert.deepEqual(h.sends, ['hello', 'and the tests'])
+      assert.ok(await until(() => h.texts().includes(PAUSE_TEXTS.fr.queued)))
+      assert.equal(h.texts().filter((t) => t === PAUSE_TEXTS.fr.paused_queued).length, 1)
+      assert.deepEqual(h.resumes, [])
+      const ev = h.open().at(-1).onEvent
+      ev({ type: 'chat.done', payload: { messageId: 'm0', reason: 'complete' } })
+      ev({ type: 'chat.done', payload: { messageId: 'm1', reason: 'complete' } })
+      await sleep(20)
+      assert.equal(h.running(), true, 'running until the third chat.done')
+      ev({ type: 'chat.done', payload: { messageId: 'm2', reason: 'complete' } })
+      assert.ok(await until(() => !h.running()))
+    } finally {
+      h.r.stop()
+    }
+  })
+
+  test('AC37 — the first post fails: the second message is not posted and gets the same error', async () => {
+    const post = deferred()
+    const h = pauseRuntime({ rest: { sendMessage: (s, content) => (content === 'hello' ? post.promise : {}) } })
+    try {
+      await secondMessageDuringRead(h, post)
+      h.read.resolve({ session: { id: 's1', isRunning: true, pauseState: 'none' } })
+      assert.ok(await until(() => h.sends.length === 1))
+      await sleep(20)
+      const sent = h.telegram.sent.length
+      const actions = h.actions()
+      post.reject(httpError(500, 'OpenFox 500: boom'))
+      assert.ok(await until(() => !h.running()), 'the turn ends')
+      await sleep(100)
+      assert.deepEqual(h.sends, ['hello'], 'and the tests is never posted')
+      assert.deepEqual(h.texts().slice(sent), ['⚠️ OpenFox 500: boom', '⚠️ OpenFox 500: boom'])
+      assert.ok(!h.texts().includes(PAUSE_TEXTS.fr.queued))
+      assert.equal(h.actions(), actions, 'no typing afterwards')
+      assert.ok(!h.logs.some((l) => l.msg === 'handleText failed'), 'queueText() resolves without throwing')
+    } finally {
+      h.r.stop()
+    }
+  })
+
+  // --- Product rules -----------------------------------------------------------
+
+  test('AC38 — /pause and /resume from an unauthorized user (or with no authorized ID) do nothing', async () => {
+    for (const auth of [{ userId: 42 }, {}]) {
+      const h = pauseRuntime({ auth })
+      try {
+        h.push('/pause', 43)
+        h.push('/resume', 43)
+        await sleep(200)
+        assert.deepEqual(h.pauses, [])
+        assert.deepEqual(h.resumes, [])
+        assert.equal(h.telegram.sent.length, 0)
+        if (auth.userId) {
+          // Control: the authorized user does reach pauseSession.
+          h.push('/pause', 42)
+          assert.ok(await until(() => h.pauses.length === 1), 'the authorized user can pause')
+        }
+      } finally {
+        h.r.stop()
+      }
+    }
+  })
+
+  test('AC39 — session.pause events of another session never reach Telegram', async () => {
+    const { FakeWS, sockets } = fakeWebSocketClass()
+    const original = globalThis.WebSocket
+    globalThis.WebSocket = FakeWS
+    try {
+      const got = []
+      createWsSubscribe('http://127.0.0.1:10369', noopLogger)('s1', (m) => got.push(m))
+      const other = { type: 'session.pause', sessionId: 's2', payload: { pauseState: 'paused' } }
+      const mine = { ...other, sessionId: 's1' }
+      sockets[0]._emit('message', { data: JSON.stringify(other) })
+      assert.deepEqual(got, [])
+      sockets[0]._emit('message', { data: JSON.stringify(mine) })
+      assert.deepEqual(got, [mine])
+
+      const telegram = fakeTelegram()
+      const conv = new Conversation({
+        chatId: 1,
+        telegram,
+        rest: {
+          getLocale: async () => 'fr',
+          getSessionDetail: async () => ({ session: { id: 's1', isRunning: true } }),
+        },
+        logger: noopLogger,
+        subscribe: createWsSubscribe('http://127.0.0.1:10369', noopLogger),
+        follow: () => true,
+        timer: fakeTimer(),
+      })
+      conv._locale = 'fr'
+      conv.state.sessionId = 's1'
+      conv.state.stage = 'active'
+      conv.syncWatcher()
+      const ws = sockets.at(-1)
+      ws._emit('message', { data: JSON.stringify(other) })
+      await sleep(10)
+      assert.deepEqual(telegram.sent, [], 'a paused s2 sends nothing')
+      ws._emit('message', { data: JSON.stringify(mine) })
+      await sleep(10)
+      assert.deepEqual(
+        telegram.sent.map((m) => m.text),
+        [PAUSE_TEXTS.fr.paused],
+        'control: a paused s1 is announced',
+      )
+      conv.closeWatcher()
+    } finally {
+      globalThis.WebSocket = original
+    }
+  })
+
+  test('AC40 — only pauseState is read from session.pause; no agent text in pause messages', async () => {
+    const secret = { content: 'AGENT SECRET', message: 'AGENT SECRET', text: 'AGENT SECRET', error: 'AGENT SECRET' }
+    const c = pauseConv()
+    const { p, ev } = await startTurn(c)
+    await command(c.conv, '/pause')
+    ev(pauseEvent('pending', secret))
+    ev(pauseEvent('paused', secret))
+    await sleep(10)
+    assert.equal(c.count(c.M.paused), 1, JSON.stringify(c.texts()))
+    assert.ok(!c.texts().some((t) => t.includes('AGENT SECRET')))
+    c.conv.stopTurn()
+    await p
+
+    const w = pauseConv({ follow: true })
+    w.conv.syncWatcher()
+    await sleep(10)
+    w.open()[0].onEvent(pauseEvent('paused', secret))
+    await sleep(10)
+    assert.equal(w.count(w.M.paused), 1)
+    assert.ok(!w.texts().some((t) => t.includes('AGENT SECRET')))
+
+    // Reasoning and command output still reach the handlers without content.
+    const { FakeWS, sockets } = fakeWebSocketClass()
+    const original = globalThis.WebSocket
+    globalThis.WebSocket = FakeWS
+    try {
+      const got = []
+      createWsSubscribe('http://127.0.0.1:10369', noopLogger)('s1', (m) => got.push(m))
+      sockets[0]._emit('message', { data: JSON.stringify({ type: 'chat.thinking', payload: { content: 'SECRET' } }) })
+      sockets[0]._emit('message', { data: JSON.stringify({ type: 'chat.tool_output', payload: { output: 'SECRET' } }) })
+      assert.deepEqual(got, [
+        { type: 'chat.thinking', payload: {} },
+        { type: 'chat.tool_output', payload: {} },
+      ])
+    } finally {
+      globalThis.WebSocket = original
+    }
+  })
+
+  test('AC41 — the bot token is never logged on any pause or resume path', async () => {
+    const token = '123456:SECRET-TOKEN'
+    const M = PAUSE_TEXTS.fr
+    const paths = [
+      ['/pause', { pauseSession: async () => ({ success: true, pauseState: 'pending' }) }, M.pause_requested],
+      [
+        '/pause',
+        {
+          pauseSession: async () => {
+            throw httpError(409, 'OpenFox 409: Session is not running')
+          },
+        },
+        M.nothing_to_pause,
+      ],
+      [
+        '/pause',
+        {
+          pauseSession: async () => {
+            throw httpError(409, 'OpenFox 409: A pause is already in progress')
+          },
+        },
+        M.pause_already,
+      ],
+      [
+        '/pause',
+        {
+          pauseSession: async () => {
+            throw httpError(500, 'OpenFox 500: boom')
+          },
+        },
+        M.pause_failed.replace('{err}', 'OpenFox 500: boom'),
+      ],
+      [
+        '/pause',
+        {
+          pauseSession: async () => {
+            throw httpError(undefined, 'fetch failed')
+          },
+        },
+        M.pause_failed.replace('{err}', 'fetch failed'),
+      ],
+      ['/resume', { resumeSession: async () => ({ success: true, pauseState: 'resuming' }) }, M.resumed],
+      ['/resume', { resumeSession: async () => ({ success: true, pauseState: 'none' }) }, M.pause_cancelled],
+      [
+        '/resume',
+        {
+          resumeSession: async () => {
+            throw httpError(409, 'OpenFox 409: Nothing to resume')
+          },
+        },
+        M.nothing_to_resume,
+      ],
+      [
+        '/resume',
+        {
+          resumeSession: async () => {
+            throw httpError(502, 'OpenFox 502: bad gateway')
+          },
+        },
+        M.resume_failed.replace('{err}', 'OpenFox 502: bad gateway'),
+      ],
+      [
+        '/resume',
+        {
+          resumeSession: async () => {
+            throw httpError(undefined, 'fetch failed')
+          },
+        },
+        M.resume_failed.replace('{err}', 'fetch failed'),
+      ],
+    ]
+    for (const [cmd, rest, expected] of paths) {
+      const logged = []
+      const record = (...args) => logged.push(JSON.stringify(args))
+      const bodies = []
+      const telegram = new TelegramClient({
+        token,
+        fetchImpl: async (url, init) => {
+          if (String(url).endsWith('/sendMessage')) bodies.push(JSON.parse(init.body).text)
+          return { status: 200, json: async () => ({ ok: true, result: { message_id: 1 } }) }
+        },
+      })
+      const conv = new Conversation({
+        chatId: 1,
+        telegram,
+        rest: { getLocale: async () => 'fr', sendMessage: async () => ({}), ...rest },
+        logger: { debug: record, info: record, warn: record, error: record },
+        subscribe: fakeSubscribe().subscribe,
+        timer: fakeTimer(),
+      })
+      conv._locale = 'fr'
+      conv.state.sessionId = 's1'
+      conv.state.stage = 'active'
+      await command(conv, cmd)
+      assert.deepEqual(bodies, [expected], `${cmd}: ${JSON.stringify(bodies)}`)
+      for (const line of logged) {
+        assert.ok(!line.includes('SECRET-TOKEN'), `token logged: ${line}`)
+        assert.ok(!line.includes('api.telegram.org'), `Telegram API URL logged: ${line}`)
+      }
+    }
+  })
 })
