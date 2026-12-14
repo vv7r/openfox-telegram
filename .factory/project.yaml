@@ -48,9 +48,7 @@ release:
   merge: squash
   deploy: |
     No pipeline: users update the plugin from this repo's default branch, so merging to main reaches them.
-    A release is one commit "release: X.Y.Z — <summary>" that bumps "version" in package.json and adds a
-    "## X.Y.Z — <date>" section to CHANGELOG.md (Added / Fixed), as the previous ones do.
-  url: ''
-
-# --- Inputs -------------------------------------------------------------------
-support_label: support
+    The version lives in package.json ("version"); there is no v* tag before v1.0.8, so compute the next version
+    from package.json, not from the tags. Release in one commit on main, "release: X.Y.Z — <summary>", that bumps
+    "version" in package.json and adds a "## X.Y.Z — <date>" section to CHANGELOG.md (Added / Fixed), as the
+    previous ones do; then put the vX.Y.Z tag on that commit and create the GitHub Release.
