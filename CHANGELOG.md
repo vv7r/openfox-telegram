@@ -2,6 +2,14 @@
 
 All notable changes to OpenFox Telegram Bridge. Versions follow the `version` field of `package.json`.
 
+## 1.1.0 — 2026-12-14
+
+### Added
+
+- `/pause` and `/resume`, as the web UI's ⏸ Pause / ▶ Resume ([#2](https://github.com/vv7r/openfox-telegram/issues/2)). `/pause` pauses the active session's agent: the pause is cooperative (the current model request finishes, the agent stops before the next one), and "⏸ Paused" is sent once it has stopped. `/resume` continues the same turn in the same progress message, or cancels a pause not reached yet. Both are in the `/` list, in French and English.
+- A message, photo or file sent during a pause waits in OpenFox's queue and does not resume the agent; a paused turn does not time out.
+- `/status` shows the pause ("paused" or "pause requested"); `/stop` also stops a paused agent.
+
 ## 1.0.7 — 2026-12-13
 
 ### Added
