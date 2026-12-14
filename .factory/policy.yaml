@@ -1,0 +1,47 @@
+# .factory/policy.yaml: when must a human step in?
+# The gatekeeper bot applies these rules at every `factory:gate`; the other bots apply
+# the ones that concern them. A bot may ask for a human ON TOP of these rules.
+# It may NEVER waive one. Edit freely: add, remove or reword rules for your project.
+
+always:
+  - id: product-go-no-go
+    when: "a new topic leaves intake (the PO's opportunity brief)"
+    why: "Prioritising is a product decision, not an agent's."
+  - id: release
+    when: 'before any merge to the release branch followed by a release tag'
+    why: 'A release reaches users and is costly to undo.'
+
+spec:
+  - id: open-questions
+    when: 'the spec''s "Open questions" section is not empty'
+  - id: user-data
+    when: 'the spec changes the format of stored user data, or could erase existing data'
+    why: 'Users would lose their data.'
+  - id: new-dependency
+    when: 'the spec adds a runtime dependency'
+  - id: security
+    when: 'the spec touches user input shown back to users (XSS), authentication, permissions, external links or secrets'
+
+process:
+  - id: spec-rounds
+    when: 'more than 2 round trips between spec and spec-review'
+  - id: dev-attempts
+    when: 'dev cannot make the tests pass after 3 attempts'
+  - id: review-rounds
+    when: 'more than 2 round trips between review and dev'
+  - id: guard-violation
+    when: 'the factory-guard CI check fails (dev touched tests or specs, or tests touched code)'
+    why: 'An attempt to get around a guardrail must always be seen by a human.'
+  - id: disagreement
+    when: "a bot explicitly disputes another bot's verdict"
+
+# Where the human decides: in Orca (the escalating bot's "Needs you"). The bot then relays the
+# decision on GitHub with a comment quoting the answer. Or directly on GitHub, by adding
+# human:go / human:no-go.
+#
+# Escalation format (comment on the issue, then the factory:needs-human label):
+#   ### 🛡️ Needs a human
+#   **Rule:** <id>  ·  **Question:** <the decision to make, in one sentence>
+#   **Context:** <2 to 5 lines, with links>
+#   **If `human:go`:** <what happens next>  ·  **If `human:no-go`:** <what happens next>
+#   <!-- factory:next=<label to add on human:go> -->

@@ -1,0 +1,16 @@
+name: New topic
+description: A problem worth solving. The squad's PO qualifies it and asks you for a Go / No-go.
+labels: ['factory:intake']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem?
+      description: Who has it, when, and what it costs them. Describe the problem, not a solution.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Links, numbers, user quotes. Optional.

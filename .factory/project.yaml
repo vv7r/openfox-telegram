@@ -1,0 +1,56 @@
+# .factory/project.yaml: what your squad needs to know about this repo.
+# The foreman reads it to write each bot's instructions, its automations and the CI guard.
+
+# --- The project --------------------------------------------------------------
+repo: vv7r/openfox-telegram
+product: OpenFox Telegram Bridge
+context: |
+  An OpenFox plugin (https://github.com/co-l/openfox) that drives OpenFox from Telegram: pick a project and
+  a session, send tasks to the agent, follow its work, answer its questions and permission requests, run
+  git commands and workflows, from a phone. Plain ESM JavaScript, no dependencies, Node 22+: the whole
+  plugin is src/index.js, its tests src/index.test.js (node:test). The plugin manifest is the "openfox"
+  field of package.json. Users install it from this GitHub repo in OpenFox (Settings › Plugins).
+  What matters: only the authorized Telegram user may ever use the bot (no ID means it answers nobody);
+  the bot token must never be logged or shown; nothing from another session may reach Telegram; the
+  agent's reasoning and command output never go to Telegram; behave like OpenFox's web UI.
+
+# --- You ----------------------------------------------------------------------
+owner: vv7r
+language: >-
+  French with vv7r in Orca, always. On GitHub, English by default (issues and PRs you open, specs, PR
+  descriptions, release notes); when you answer someone in an issue or PR they wrote in another language,
+  answer them in their language
+bot_prefix: tg
+
+# --- The agents ---------------------------------------------------------------
+agent: claude
+model: claude-opus-5-5
+
+# --- The code -----------------------------------------------------------------
+paths:
+  specs: specs/
+  tests: src/index.test.js # the tests bot writes only this file; the dev bot never touches it
+  protected:
+    - .github/
+    - .factory/
+
+commands:
+  install: ''
+  check: node --check src/index.js && npm run format # syntax, then Prettier (npm run format:fix to fix)
+  test: npm test
+  build: ''
+
+test_framework: node:test with node:assert/strict (no dependencies)
+
+# --- Shipping -----------------------------------------------------------------
+release:
+  branch: main
+  merge: squash
+  deploy: |
+    No pipeline: users update the plugin from this repo's default branch, so merging to main reaches them.
+    A release is one commit "release: X.Y.Z — <summary>" that bumps "version" in package.json and adds a
+    "## X.Y.Z — <date>" section to CHANGELOG.md (Added / Fixed), as the previous ones do.
+  url: ''
+
+# --- Inputs -------------------------------------------------------------------
+support_label: support
