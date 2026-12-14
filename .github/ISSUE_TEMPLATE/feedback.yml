@@ -1,6 +1,6 @@
 name: Feedback
 description: Something went wrong or could be better.
-labels: ["feedback"]
+labels: ['feedback']
 body:
   - type: textarea
     id: what
