@@ -5455,6 +5455,8 @@ test('the "/" menu is set at start, in French and in English, with the commands 
   const names = [
     'start',
     'stop',
+    'pause',
+    'resume',
     'agents',
     'status',
     'model',
@@ -5476,6 +5478,14 @@ test('the "/" menu is set at start, in French and in English, with the commands 
   )
   for (const c of [...fr.commands, ...en.commands]) assert.match(c.command, /^[a-z0-9_]{1,32}$/)
   assert.notEqual(fr.commands[0].description, en.commands[0].description)
+  assert.deepEqual(fr.commands.slice(2, 4), [
+    { command: 'pause', description: "Mettre l'agent en pause" },
+    { command: 'resume', description: "Reprendre l'agent en pause" },
+  ])
+  assert.deepEqual(en.commands.slice(2, 4), [
+    { command: 'pause', description: 'Pause the agent' },
+    { command: 'resume', description: 'Resume the paused agent' },
+  ])
 })
 
 test('/new without a name asks for it', async () => {
@@ -9188,8 +9198,19 @@ describe('#2 pause/resume', () => {
       assert.equal(downloads, 1)
       assert.deepEqual(c.calls.detail, ['s1'])
       assert.ok(c.order.indexOf('detail') < c.order.indexOf('send:look'))
-      const attachment = toAttachment({ bytes: bytes('IMG'), filename: file.filename, mimeType: file.mimeType })
-      assert.deepEqual(c.calls.send, [['s1', 'look', [attachment]]])
+      const { id: _id, ...expected } = toAttachment({
+        bytes: bytes('IMG'),
+        filename: file.filename,
+        mimeType: file.mimeType,
+      })
+      assert.equal(c.calls.send.length, 1)
+      const [sid, text, atts] = c.calls.send[0]
+      assert.equal(sid, 's1')
+      assert.equal(text, 'look')
+      assert.ok(Array.isArray(atts) && atts.length === 1, JSON.stringify(atts))
+      const { id, ...sent } = atts[0]
+      assert.match(id, /^tg-[a-z0-9]+-[a-z0-9]+$/)
+      assert.deepEqual(sent, expected)
       assert.equal(c.count(c.M.paused_queued), 1, JSON.stringify(c.texts()))
       c.tickAll()
       assert.equal(c.actions(), 0, 'no typing until the pause ends')
